@@ -130,6 +130,7 @@ details.mb-more>div{padding:6px 10px 10px}
 .mb-cal{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px}
 .mb-weeks{margin-bottom:8px}.mb-weeks>details:first-child{margin-top:0}
 @media (min-width:1100px){.mb-cal{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.mb-erh{font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em;font-weight:700;margin-top:7px}
 .mb-cal .day{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:5px 8px}
 .mb-ev{font-size:11.5px;padding:2px 0;border-top:1px solid #1d2430}
 .mb-ev .t{font-family:var(--mono);color:var(--dim);margin-right:6px}
@@ -1423,12 +1424,17 @@ function joinFedRates(items) {
   const at = Math.min(items.indexOf(fed), items.indexOf(rates)), rest = items.filter(it => it !== fed && it !== rates);
   return [...rest.slice(0, at), one, ...rest.slice(at)];
 }
-// This week's economic and earnings calendars, stacked at the top of the morning brief (user choice)
+// One calendar for the week at the top of the morning brief (user choice): each day lists its economic events, then the companies reporting
 function weekCals(B) {
-  const E = B.econ || {}, R = B.earnings || {}; let h = '';
-  if (E.calendar) h += bmore(`ECONOMIC CALENDAR · ${(E.calendar.week || '').toUpperCase()} · TIMES ET · ★ = MARKET-MOVING`, `<div class="mb-cal">${(E.calendar.days || []).map(d => `<div class="day"><b>${esc(d.day)}</b>${(d.events || []).map(e => `<div class="mb-ev${e[2] ? ' key' : ''}"><span class="t">${esc(e[0])}</span>${esc(e[1])}</div>`).join('') || '<div class="mb-ev d">nothing scheduled</div>'}</div>`).join('')}</div>${E.calendar.note ? `<div class="hint" style="margin-top:4px">${esc(E.calendar.note)}</div>` : ''}<div class="mb-src">${blinks(E.calendar.sources)}</div>`, true);
-  if (R.calendar) h += bmore(`EARNINGS CALENDAR · ${(R.calendar.week || '').toUpperCase()} · BMO = BEFORE OPEN, AMC = AFTER CLOSE`, `<div class="mb-cal">${(R.calendar.days || []).map(d => `<div class="day"><b>${esc(d.day)}</b>${(d.items || []).map(e => `<div class="mb-ev${e[4] ? ' key' : ''}"><span class="t">${esc(e[0])}</span>${esc(e[1])} <span class="d">· ${esc(e[2])} · est ${esc(e[3])}</span></div>`).join('') || '<div class="mb-ev d">none listed</div>'}</div>`).join('')}</div><div class="mb-src">${blinks(R.calendar.sources)}</div>`, true);
-  return h ? `<div class="mb-weeks">${h}</div>` : '';
+  const E = (B.econ || {}).calendar, R = (B.earnings || {}).calendar; if (!E && !R) return '';
+  const days = new Map(), slot = d => { const k = String(d.day || '').replace(/\s+/g, ' ').trim(); if (!days.has(k)) days.set(k, {ev: [], er: []}); return days.get(k); };
+  ((E && E.days) || []).forEach(d => slot(d).ev.push(...(d.events || [])));
+  ((R && R.days) || []).forEach(d => slot(d).er.push(...(d.items || [])));
+  const ev = e => `<div class="mb-ev${e[2] ? ' key' : ''}"><span class="t">${esc(e[0])}</span>${esc(e[1])}</div>`;
+  const er = e => `<div class="mb-ev${e[4] ? ' key' : ''}"><span class="t">${esc(e[0])}</span>${esc(e[1])} <span class="d">· ${esc(e[2])} · est ${esc(e[3])}</span></div>`;
+  const cols = [...days].map(([day, x]) => `<div class="day"><b>${esc(day)}</b>${x.ev.map(ev).join('')}${x.er.length ? `<div class="mb-erh">Earnings</div>${x.er.map(er).join('')}` : ''}${x.ev.length || x.er.length ? '' : '<div class="mb-ev d">nothing scheduled</div>'}</div>`).join('');
+  const inner = `<div class="mb-cal">${cols}</div><div class="hint" style="margin-top:4px">★ = market-moving event, or a Nasdaq-100 company reporting · BMO = before the open, AMC = after the close${E && E.note ? '<br>' + esc(E.note) : ''}</div><div class="mb-src">${blinks([...((E && E.sources) || []), ...((R && R.sources) || [])])}</div>`;
+  return `<div class="mb-weeks">${bmore(`ECONOMIC & EARNINGS CALENDAR · ${((E || R).week || '').toUpperCase()} · TIMES ET`, inner, true)}</div>`;
 }
 const lastWide = (i, n, used) => { const left = (n + used) % 3; return i === n - 1 && left ? (left === 1 ? ' w3' : ' w2') : ''; };   // fill the last row of 3
 function renderBrief() {
