@@ -11,7 +11,6 @@ Made by Dinglebarrybonds. Free to use. This is not investment advice.
 - **Breadth**: how many Nasdaq-100 stocks are above their 20, 50 and 200-day averages, with a 90-day history, and how many are above the previous day's high, below its low, or inside the range. It also shows where the index futures (NQ, ES, RTY, YM), gold, oil, the 10-year note, VIX futures and the dollar index sit against the same averages.
 - **Leaders and laggards**: advancers and decliners plus a heat map.
 - **Levels**: connect free live data, set your price levels and receive alerts when they are hit. Customize the grid to whatever tickers you want. Monitor the market in real time.
-- **Alerts and event pop-ups**: an alert when SPY, QQQ, IWM, DIA or a big Nasdaq-100 stock touches the previous day's high or low, or a 2-minute candle closes beyond it. SPY, QQQ, IWM and DIA also alert when a 2-minute candle closes across its 20, 50 or 200 moving average. Plus a pop-up one minute before each economic release.
 
 It works right away with Yahoo Finance prices, which are delayed about 10 to 15 minutes. The strip at the top (Nasdaq-100, S&P 500, chip stocks, IWM, DIA, VIX, 10-year yield, dollar index, gold, Bitcoin) is real-time for everyone. You don't need an account or a key. For live prices, connect a **free Alpaca account (recommended)**, or your own Webull or Charles Schwab account.
 
