@@ -14,8 +14,8 @@
 Needs macOS 13 (Ventura) or newer.
 
 1. Under **Assets** below, download the file for your Mac:
-   - Apple chip (M1 or newer): the file with **Mac-arm64** in its name
-   - Intel: the file with **Mac-x64** in its name
+   - Apple chip (M1 or newer): the file with **Mac-M1-or-newer** in its name
+   - Intel: the file with **Mac-Intel** in its name
 
    Not sure which one you have? Click the Apple menu, then **About This Mac**. It says either "Chip: Apple M..." or "Processor: Intel".
 2. Open the file and drag **Nasdaq Dashboard** into **Applications**.

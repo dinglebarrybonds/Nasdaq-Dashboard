@@ -43,8 +43,8 @@ Everything it needs, including Python, is inside the app.
 Needs macOS 13 (Ventura) or newer.
 
 1. Open the **Releases** page of this repository and download the file for your Mac:
-   - Apple chip (M1 or newer): `Nasdaq-Dashboard-Mac-arm64-<version>.dmg`
-   - Intel: `Nasdaq-Dashboard-Mac-x64-<version>.dmg`
+   - Apple chip (M1 or newer): `Nasdaq-Dashboard-Mac-M1-or-newer-<version>.dmg`
+   - Intel: `Nasdaq-Dashboard-Mac-Intel-<version>.dmg`
 
    Not sure which one you have? Click the Apple menu, then **About This Mac**. It says either "Chip: Apple M..." or "Processor: Intel".
 2. Open the file and drag **Nasdaq Dashboard** into **Applications**.
