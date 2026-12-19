@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>NDX Breadth + Mega-Cap + Macro MA Monitor</title>
+<title>Nasdaq Breadth + Mega-Cap + Macro MA Monitor</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 :root{
@@ -173,7 +173,7 @@ header #nqUpd span{flex:1}
 </head>
 <body>
 <header>
-  <h1>NDX BREADTH + MEGA-CAP + MACRO MA MONITOR</h1>
+  <h1>NASDAQ BREADTH + MEGA-CAP + MACRO MA MONITOR</h1>
   <span id="credit" title="Date of the latest dashboard update">Made by Dinglebarrybonds · updated <span id="updated">Dec 19, 2026</span></span>
   <span id="srcBadge" class="badge loading">LOADING</span>
   <span id="asof"></span>
@@ -239,8 +239,11 @@ const CONFIG = {
   // Levels (support / resistance)
   LEVELS_BARS: 250,
   LEVELS_REFRESH_SEC: 300,
-  LEVELS_PIVOT_K: 4,         // candles on each side for a swing high/low
-  LEVELS_PER_SIDE: 4,        // strongest levels kept above and below price
+  // automatic levels: spots on the weekly candles where price clearly bounced or was rejected, shown on every time frame
+  LEVELS_PER_SIDE: 2,        // how many to keep above and below price
+  LEVELS_MIN_MOVE: 1.5,      // price must move away this many average weekly ranges within LEVELS_MOVE_WEEKS
+  LEVELS_MOVE_WEEKS: 6,
+  LEVELS_REACH: 4,           // ignore levels further from price than this many average weekly ranges
   LEVELS_CHART_H: 400,
   LEVELS_ETFS: ['SPY','QQQ','IWM','DIA','$VIX'],   // shown first in Levels; VIX comes from Yahoo (delayed)
   LEVELS_STOCKS: ['NVDA','AAPL','MSFT','GOOGL','AMZN','META','AVGO','TSLA','ANT','AMD','MU','ASML','NFLX'],
@@ -298,15 +301,20 @@ const NAMES = {
  NBIS:'Nebius Group',ANT:'Anthropic',GM:'General Motors',HLT:'Hilton Worldwide',KMB:'Kimberly-Clark',MDLN:'Medline',
 };
 
-/* Index futures (daily only: the FUTURES table in the Breadth section) and VIX. inverse:true means a rising price is bad for stocks (colors flipped). */
+/* FUTURES table in the Breadth section (daily only), plus the VIX index for Levels and the top strip. inverse:true means a rising price is bad for stocks (colors flipped). */
 const MACRO = [
   {group:'index', label:'NQ',  name:'Nasdaq-100 E-mini',  symbol:'/NQ',  dp:2, inverse:false, rough:26376},
   {group:'index', label:'ES',  name:'S&P 500 E-mini',     symbol:'/ES',  dp:2, inverse:false, rough:6900},
   {group:'index', label:'RTY', name:'Russell 2000 E-mini',symbol:'/RTY', dp:1, inverse:false, rough:2500},
   {group:'index', label:'YM',  name:'Dow E-mini',         symbol:'/YM',  dp:0, inverse:false, rough:48000},
+  {group:'fut',   label:'GC',  name:'Gold futures',       symbol:'/GC',  dp:1, inverse:false, rough:3680, ex:'.CMX', months:[2,4,6,8,12], roll:27},
+  {group:'fut',   label:'CL',  name:'Crude oil (WTI) futures', symbol:'/CL', dp:2, inverse:false, rough:81, ex:'.NYM', months:[1,2,3,4,5,6,7,8,9,10,11,12], roll:17},
+  {group:'fut',   label:'ZN',  name:'10-year Treasury note futures', symbol:'/ZN', dp:3, inverse:false, rough:106, ex:'.CBT', months:[3,6,9,12], roll:27},
+  {group:'fut',   label:'VX',  name:'VIX futures',        symbol:'/VX',  dp:2, inverse:true,  rough:20},
+  {group:'fut',   label:'DXY', name:'US dollar index',    symbol:'/DX',  dp:2, inverse:true,  rough:106},
   {group:'macro', label:'VIX', name:'CBOE volatility index', symbol:'$VIX', dp:2, inverse:true, rough:17},
 ];
-const INDEX_FUT = MACRO.filter(m => m.group === 'index').map(m => m.symbol);
+const FUT_ROWS = MACRO.filter(m => m.group !== 'macro').map(m => m.symbol);
 
 /* =====================================================================
    ECONOMY + EARNINGS snapshots (updated by hand / by Claude)
@@ -436,7 +444,7 @@ const S = {
   pref: load('defSource', '') || load('source', 'yahoo'), source: load('defSource', '') || load('source', 'yahoo'),   // the chosen default, else the last one picked, else Yahoo
   daily: {}, dailyT: null,
   intra: {}, alertState: {}, alerts: [],
-  candles: {}, autoLevels: {}, levelsTF: load('levelsTF', {}), userLevels: load('userLevels', {}), levelState: {},
+  candles: {}, autoLevels: {}, weekLevels: {}, levelsTF: load('levelsTF', {}), userLevels: load('userLevels', {}), levelState: {},
 };
 
 /* =====================================================================
@@ -452,8 +460,8 @@ function mockDaily() {
   const walk = (last, beta, vol) => { const r = []; for (let i = 0; i < n; i++) r.push(beta * mkt[i] + vol * gauss()); const c = new Array(n); c[n - 1] = last; for (let i = n - 2; i >= 0; i--) c[i] = c[i + 1] / (1 + r[i + 1]); return c; };
   for (const [s, w, p] of UNIVERSE) out[s] = walk(p, 0.7 + rnd() * 0.8, 0.012 + rnd() * 0.012);
   for (const m of MACRO) {
-    const beta = m.group === 'index' ? (m.label === 'RTY' ? 1.2 : 1) : m.label === 'VIX' ? -6 : (rnd() - 0.5) * 0.4;
-    out[m.symbol] = walk(m.rough, beta, m.group === 'index' ? 0.003 : m.label === 'VIX' ? 0.04 : 0.009);
+    const beta = m.group === 'index' ? (m.label === 'RTY' ? 1.2 : 1) : m.inverse && m.label !== 'DXY' ? -6 : (rnd() - 0.5) * 0.4;
+    out[m.symbol] = walk(m.rough, beta, m.group === 'index' ? 0.003 : m.inverse && m.label !== 'DXY' ? 0.04 : 0.009);
   }
   return out;
 }
@@ -480,7 +488,7 @@ const SECTIONS = [
   {id: 'breadth',  title: 'BREADTH'},
   {id: 'heat',     title: 'NASDAQ-100 LEADERS AND LAGGARDS'},
   {id: 'intraday', title: 'INTRADAY · 2-MINUTE CANDLES · 50 / 200 SMA'},
-  {id: 'levels',   title: 'LEVELS · 250 CANDLES · 1M 5M 15M 30M 1H 4H D · SUPPORT / RESISTANCE'},
+  {id: 'levels',   title: 'LEVELS · 250 CANDLES · 1M 5M 15M 30M 1H 4H D W · LEVELS FROM WEEKLY BOUNCES + REJECTIONS'},
   {id: 'alerts',   title: 'INTRADAY ALERTS'},
 ];
 const SHORT = {brief:'Morning brief', breadth:'Breadth',
@@ -615,21 +623,34 @@ async function chooseSource(src) {
   openConn(src);   // not connected yet: keep the current prices and show how to connect
 }
 
-/* Index futures: Yahoo's combined series (NQ=F) keeps the expired contract's last price on expiration day and
+/* Futures: Yahoo's combined series (NQ=F) keeps the expired contract's last price on expiration day and
    jumps at every contract change. So the active contract's own history is used, always from Yahoo (delayed).
-   The contract changes on the Monday of expiration week (Mar, Jun, Sep, Dec; expiration = third Friday). */
+   Index futures change contract on the Monday of expiration week (Mar, Jun, Sep, Dec; expiration = third Friday).
+   Gold, oil and the 10-year note change on day `roll` of the month before delivery, about when volume moves over.
+   VIX futures come from Cboe through the Yahoo proxy, which picks the contract. DXY is the index itself. */
+const MONTH_CODE = ' FGHJKMNQUVXZ', MONTH_ABBR = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const contractOf = (m, y) => ({code: MONTH_CODE[m] + String(y).slice(2), label: MONTH_ABBR[m] + ' ' + y});
+function rollContract(mk, day = etDate()) {
+  let [y, m] = day.split('-').map(Number);
+  for (;; m++) {
+    if (m > 12) { m = 1; y++; }
+    if (mk.months.includes(m) && day < new Date(Date.UTC(y, m - 2, mk.roll)).toISOString().slice(0, 10)) return contractOf(m, y);
+  }
+}
 function frontContract(day = etDate()) {
   let [y, m] = day.split('-').map(Number);
   for (m = Math.ceil(m / 3) * 3; ; m += 3) {
     if (m > 12) { m = 3; y++; }
     const first = new Date(Date.UTC(y, m - 1, 1)).getUTCDay(), third = 1 + (5 - first + 7) % 7 + 14;
-    if (day < new Date(Date.UTC(y, m - 1, third - 4)).toISOString().slice(0, 10)) return {code: {3: 'H', 6: 'M', 9: 'U', 12: 'Z'}[m] + String(y).slice(2), label: {3: 'Mar', 6: 'Jun', 9: 'Sep', 12: 'Dec'}[m] + ' ' + y};
+    if (day < new Date(Date.UTC(y, m - 1, third - 4)).toISOString().slice(0, 10)) return contractOf(m, y);
   }
 }
 async function futuresHistory(sym) {
-  const get = s => fetchJSON(CONFIG.YAHOO_PROXY + '/history/' + enc(s) + '?bars=' + CONFIG.BARS), m = MACRO.find(x => x.symbol === sym), fc = frontContract();
+  const get = s => fetchJSON(CONFIG.YAHOO_PROXY + '/history/' + enc(s) + '?bars=' + CONFIG.BARS), m = MACRO.find(x => x.symbol === sym);
+  if (sym === '/VX' || sym === '/DX') { const j = await get(sym); m.contract = j.contract || ''; return j; }
+  const fc = m.months ? rollContract(m) : frontContract();
   let a;
-  try { a = await get(sym.slice(1) + fc.code + (sym === '/YM' ? '.CBT' : '.CME')); if (a.closes.length < 30) throw new Error('too short'); }
+  try { a = await get(sym.slice(1) + fc.code + (m.ex || (sym === '/YM' ? '.CBT' : '.CME'))); if (a.closes.length < 30) throw new Error('too short'); }
   catch (e) { m.contract = ''; return get(sym); }
   m.contract = fc.label;
   if (a.closes.length < 210) {   // newer contract: fill the older days from the combined series, scaled to join up
@@ -650,7 +671,7 @@ async function loadDaily() {
   const out = {}; let done = 0, failed = [], lastT = 0;
   $('#srcBadge').className = 'badge loading'; $('#srcBadge').textContent = 'LOADING';
   await pool(syms, CONFIG.FETCH_CONCURRENCY, async (s) => {
-    try { const j = INDEX_FUT.includes(s) ? await futuresHistory(s) : await fetchJSON(api('/history/' + enc(s) + '?bars=' + CONFIG.BARS)); out[s] = j.closes; S.dailyLastT[s] = j.lastT; if (j.lastT > lastT && !s.startsWith('/') && !s.startsWith('$')) lastT = j.lastT; }
+    try { const j = FUT_ROWS.includes(s) ? await futuresHistory(s) : await fetchJSON(api('/history/' + enc(s) + '?bars=' + CONFIG.BARS)); out[s] = j.closes; S.dailyLastT[s] = j.lastT; if (j.lastT > lastT && !s.startsWith('/') && !s.startsWith('$')) lastT = j.lastT; }
     catch (e) { out[s] = null; failed.push(s); }
     done++; $('#progress').textContent = `loading daily bars ${done}/${syms.length}…`;
   });
@@ -713,10 +734,10 @@ function renderBreadth() {
     <div class="card" title="Stocks whose last close is the highest (or lowest) close of the last 52 weeks."><div class="t">NEW HIGHS / LOWS (52-WEEK)</div>
       <div class="big"><span class="g">${b.nh}</span> <span class="d">/</span> <span class="r">${b.nl}</span></div><div class="sub">closing basis</div></div>
   </div><div id="breadthHist" style="margin-top:12px"></div>
-  <div style="display:flex;align-items:baseline;gap:10px;margin:14px 0 6px"><b style="font-size:12px;letter-spacing:.05em">INDEX FUTURES vs MOVING AVERAGES</b><span id="futSummary" class="hint"></span></div><div id="breadthFut"></div>
+  <div style="display:flex;align-items:baseline;gap:10px;margin:14px 0 6px"><b style="font-size:12px;letter-spacing:.05em">FUTURES vs MOVING AVERAGES</b><span id="futSummary" class="hint"></span></div><div id="breadthFut"></div>
   <div style="display:flex;align-items:baseline;gap:10px;margin:14px 0 6px"><b style="font-size:12px;letter-spacing:.05em">TOP 20 BY WEIGHT vs MOVING AVERAGES</b><span id="topSummary" class="hint"></span></div><div id="breadthTop"></div>`;
   renderHistory();
-  renderMATable('fut', INDEX_FUT, false);
+  renderMATable('fut', FUT_ROWS, false);
   renderMATable('top', TOP.slice(0, CONFIG.TOP_N).map(t => t[0]), true);
   status('breadth', `${b.n} of ${STOCKS.length} names with data · chart: last ${CONFIG.HISTORY_DAYS} trading days, today's members`);
 }
@@ -775,7 +796,7 @@ function renderMATable(id, syms, withWeight) {
   const el = document.getElementById(id === 'top' ? 'breadthTop' : 'breadthFut'); if (!el) return;
   el.innerHTML = `<table><thead><tr><th>SYM</th><th class="l">NAME</th>${withWeight ? '<th>WEIGHT</th>' : ''}<th>LAST</th><th>1D %</th><th>vs 20-DAY MA</th><th>vs 50-DAY MA</th><th>vs 200-DAY MA</th><th>TREND</th></tr></thead><tbody>${rows}</tbody></table>`;
   const n = t => syms.filter(s => stats(s)?.trend === t).length, up = n('UPTREND'), dn = n('DOWNTREND'), ts = document.getElementById(id === 'top' ? 'topSummary' : 'futSummary');
-  if (ts) ts.textContent = `${up} uptrend · ${dn} downtrend · ${syms.length - up - dn} mixed${id === 'fut' ? ' · daily, delayed' : ''}`;
+  if (ts) ts.textContent = id === 'fut' ? 'daily, delayed · VX and DXY colors are flipped: rising is red (usually bad for stocks)' : `${up} uptrend · ${dn} downtrend · ${syms.length - up - dn} mixed`;
 }
 
 /* ---------- heat map ---------- */
@@ -1035,25 +1056,35 @@ function renderAlerts() {
 /* =====================================================================
    Levels: support / resistance
    ===================================================================== */
-const TFS = ['1m', '5m', '15m', '30m', '1h', '4h', '1d'];
+const TFS = ['1m', '5m', '15m', '30m', '1h', '4h', '1d', '1w'];
 const tfOf = s => { const t = S.levelsTF[s] || '1h'; return TFS.includes(t) ? t : '1h'; };
 // No futures here or in the intraday charts (user choice): they only appear in the daily FUTURES table.
 const levelSyms = () => [...CONFIG.LEVELS_ETFS, ...CONFIG.LEVELS_STOCKS];
+// Levels from weekly candles only. A spot counts when a weekly high or low stands out from the weeks around it AND
+// price then moved away hard (rejection from a high, bounce from a low). Nearby spots merge into one level.
 function findLevels(cs) {
-  const K = CONFIG.LEVELS_PIVOT_K, pts = [];
-  for (let i = K; i < cs.length - K; i++) {
-    let hi = true, lo = true;
-    for (let j = i - K; j <= i + K; j++) { if (j === i) continue; if (cs[j].h > cs[i].h) hi = false; if (cs[j].l < cs[i].l) lo = false; }
-    if (hi) pts.push(cs[i].h); if (lo) pts.push(cs[i].l);
+  const n = cs.length, C = CONFIG, pts = [], cl = [];
+  if (n < 12) return [];
+  const last = cs[n - 1].c, range = cs.slice(-104).reduce((a, c) => a + (c.h - c.l) / c.c, 0) / Math.min(n, 104);   // average weekly range
+  for (let i = 3; i < n - 1; i++) {
+    const near = [...cs.slice(i - 3, i), ...cs.slice(i + 1, i + 4)], after = cs.slice(i + 1, i + 1 + C.LEVELS_MOVE_WEEKS), need = range * C.LEVELS_MIN_MOVE;
+    if (near.every(c => c.h <= cs[i].h) && 1 - Math.min(...after.map(c => c.l)) / cs[i].h >= need) pts.push({p: cs[i].h, rej: 1, bou: 0});
+    if (near.every(c => c.l >= cs[i].l) && Math.max(...after.map(c => c.h)) / cs[i].l - 1 >= need) pts.push({p: cs[i].l, rej: 0, bou: 1});
   }
-  pts.sort((a, b) => a - b);
-  const cl = [];
-  for (const p of pts) { const c = cl[cl.length - 1]; if (c && Math.abs(p / c.mean - 1) <= 0.003) { c.sum += p; c.n++; c.mean = c.sum / c.n; } else cl.push({sum: p, n: 1, mean: p}); }
-  const last = cs[cs.length - 1].c;
-  const res = cl.filter(c => c.mean > last).sort((a, b) => b.n - a.n || a.mean - b.mean).slice(0, CONFIG.LEVELS_PER_SIDE);
-  const sup = cl.filter(c => c.mean <= last).sort((a, b) => b.n - a.n || b.mean - a.mean).slice(0, CONFIG.LEVELS_PER_SIDE);
-  return [...res.map(c => ({p: c.mean, n: c.n, kind: 'res'})), ...sup.map(c => ({p: c.mean, n: c.n, kind: 'sup'}))];
+  pts.sort((a, b) => a.p - b.p);
+  for (const q of pts) {
+    const z = cl[cl.length - 1];
+    if (z && q.p / z.p - 1 <= range * 0.4) { z.p = (z.p * z.n + q.p) / (z.n + 1); z.n++; z.rej += q.rej; z.bou += q.bou; } else cl.push({...q, n: 1});
+  }
+  const pick = side => {   // most reactions first, then the closest to price
+    const out = [];
+    for (const z of cl.filter(z => side(z.p) && Math.abs(z.p / last - 1) <= range * C.LEVELS_REACH).sort((a, b) => b.n - a.n || Math.abs(a.p - last) - Math.abs(b.p - last)))
+      if (out.length < C.LEVELS_PER_SIDE && out.every(o => Math.abs(o.p / z.p - 1) > range * 0.8)) out.push(z);
+    return out;
+  };
+  return [...pick(v => v > last).map(z => ({...z, kind: 'res'})), ...pick(v => v <= last).map(z => ({...z, kind: 'sup'}))];
 }
+const reactions = l => [l.bou && `${l.bou} bounce${l.bou > 1 ? 's' : ''}`, l.rej && `${l.rej} rejection${l.rej > 1 ? 's' : ''}`].filter(Boolean).join(', ');
 async function loadLevels() {
   if (!isOn('levels')) return;
   const syms = levelSyms();
@@ -1061,11 +1092,20 @@ async function loadLevels() {
   renderLevels();
   status('levels', `updated ${new Date().toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'})} · every ${CONFIG.LEVELS_REFRESH_SEC / 60} min`);
 }
+// Weekly candles always come from the Yahoo proxy, whatever the data source, and are re-read every 30 minutes.
+const weeklyCandles = async s => (await fetchJSON(CONFIG.YAHOO_PROXY + `/hourly/${enc(s)}?bars=${CONFIG.LEVELS_BARS}&tf=1w`)).candles;
+async function weeklyLevels(s, shown) {
+  const hit = S.weekLevels[s], mock = S.source === 'mock';
+  if (hit && hit.mock === mock && Date.now() - hit.t < 30 * 60e3) return hit.lv;
+  try { const lv = findLevels(shown || await weeklyCandles(s)); S.weekLevels[s] = {mock, t: Date.now(), lv}; return lv; }
+  catch (e) { return hit && hit.mock === mock ? hit.lv : []; }
+}
 async function loadLevelSym(s, draw = true) {
   const tf = tfOf(s);
   try {
-    const cs = S.source === 'mock' ? mockCandles(s) : (await fetchJSON(api(`/hourly/${enc(s)}?bars=${CONFIG.LEVELS_BARS}&tf=${tf}`))).candles;
-    S.candles[s] = {tf, cs}; S.autoLevels[s] = cs.length > 2 * CONFIG.LEVELS_PIVOT_K ? findLevels(cs) : [];
+    const cs = S.source === 'mock' ? mockCandles(s) : tf === '1w' ? await weeklyCandles(s) : (await fetchJSON(api(`/hourly/${enc(s)}?bars=${CONFIG.LEVELS_BARS}&tf=${tf}`))).candles;
+    S.candles[s] = {tf, cs}; S.autoLevels[s] = await weeklyLevels(s, tf === '1w' || S.source === 'mock' ? cs : null);
+    if (tfOf(s) !== tf) return;   // another time frame was picked while this one loaded
     const p = S.intra[s] && S.intra[s].last != null ? S.intra[s].last : cs[cs.length - 1].c;
     checkLevelAlerts(s, p);
   } catch (e) { S.candles[s] = {tf, error: e.message}; }
@@ -1073,7 +1113,7 @@ async function loadLevelSym(s, draw = true) {
 }
 function checkLevelAlerts(sym, p) {
   if (!fin(p)) return;
-  const lv = [...(S.autoLevels[sym] || []).map(l => ({p: l.p, what: (l.kind === 'res' ? 'resistance' : 'support') + ` (${S.candles[sym]?.tf || ''}, ${l.n} touches)`})),
+  const lv = [...(S.autoLevels[sym] || []).map(l => ({p: l.p, what: (l.kind === 'res' ? 'resistance' : 'support') + ` (weekly: ${reactions(l)})`})),
     ...(S.userLevels[sym] || []).filter(u => u.alert).map(u => ({p: u.p, what: 'my level'}))];
   const st = S.levelState[sym] || (S.levelState[sym] = {});
   const seen = {};
@@ -1106,8 +1146,8 @@ function levelSVG(s) {
     g += `<line x1="${x}" x2="${x}" y1="${Y(c.h)}" y2="${Y(c.l)}" stroke="${col}" stroke-width="1"/><rect x="${x - bw / 2}" y="${Y(Math.max(c.o, c.c))}" width="${bw}" height="${Math.max(1, Math.abs(Y(c.o) - Y(c.c)))}" fill="${col}"/>`;
   });
   for (const l of S.autoLevels[s] || []) {
-    if (l.p < G.lo || l.p > G.hi) continue; const y = Y(l.p), col = l.kind === 'res' ? '#ef4444' : '#22c55e';
-    g += `<line x1="0" x2="${W - R}" y1="${y}" y2="${y}" stroke="${col}" stroke-width="${(0.8 + Math.min(l.n, 8) * 0.45).toFixed(2)}" opacity=".75"><title>${l.kind === 'res' ? 'Resistance' : 'Support'} ${fmtSym(s, l.p)} · ${l.n} swing points</title></line>`;
+    if (l.p < G.lo || l.p > G.hi) continue; const y = Y(l.p), above = l.p > cs[cs.length - 1].c, col = above ? '#ef4444' : '#22c55e';
+    g += `<line x1="0" x2="${W - R}" y1="${y}" y2="${y}" stroke="${col}" stroke-width="${(0.8 + Math.min(l.n, 8) * 0.45).toFixed(2)}" opacity=".75"><title>${above ? 'Resistance' : 'Support'} ${fmtSym(s, l.p)} · weekly chart: ${reactions(l)}</title></line>`;
     g += `<text x="${W - R + 4}" y="${y + 3}" fill="${col}" font-size="10.5" font-weight="700" font-family="Consolas,monospace">${fmtSym(s, l.p)}</text>`;
   }
   (S.userLevels[s] || []).forEach((u, idx) => {
@@ -1117,7 +1157,7 @@ function levelSVG(s) {
   });
   const last = cs[cs.length - 1].c, yl = Y(last);
   g += `<line x1="0" x2="${W - R}" y1="${yl}" y2="${yl}" stroke="#e5e7eb" stroke-dasharray="1 3" opacity=".6"/><rect x="${W - R + 1}" y="${yl - 7}" width="${R - 2}" height="14" fill="#e5e7eb"/><text x="${W - R + 4}" y="${yl + 4}" fill="#0b0e13" font-size="10.5" font-weight="700" font-family="Consolas,monospace">${fmtSym(s, last)}</text>`;
-  const t0 = new Date(cs[0].t), t1 = new Date(cs[cs.length - 1].t), fd = t => t.toLocaleDateString('en-US', {month: 'short', day: 'numeric'}) + (d.tf === '1d' ? '' : ' ' + t.toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'}));
+  const t0 = new Date(cs[0].t), t1 = new Date(cs[cs.length - 1].t), fd = t => t.toLocaleDateString('en-US', d.tf === '1w' ? {month: 'short', year: 'numeric'} : {month: 'short', day: 'numeric'}) + (d.tf === '1d' || d.tf === '1w' ? '' : ' ' + t.toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'}));
   g += `<text x="2" y="${H - 4}" fill="#5f6b7d" font-size="10">${fd(t0)}</text><text x="${W - R - 2}" y="${H - 4}" fill="#5f6b7d" font-size="10" text-anchor="end">${fd(t1)}</text>`;
   return `<svg data-sym="${esc(s)}" viewBox="0 0 ${W} ${H}">${g}</svg>`;
 }
@@ -1133,7 +1173,7 @@ function renderLevels() {
   body('levels').innerHTML = `<div class="lgrid">${syms.map(s => {
     const tf = tfOf(s);
     return `<div class="lcard" data-sym="${esc(s)}"><div class="top"><span class="sym">${esc(labelOf(s))}</span><span class="d">${esc(nameOf(s))}</span>
-      <span class="tfs" style="margin-left:auto">${TFS.map(t => `<button data-tf="${t}" class="${t === tf ? 'on' : ''}">${t === '1d' ? 'D' : t}</button>`).join('')}</span></div><div class="chart">${levelSVG(s)}</div></div>`;
+      <span class="tfs" style="margin-left:auto">${TFS.map(t => `<button data-tf="${t}" class="${t === tf ? 'on' : ''}">${t === '1d' ? 'D' : t === '1w' ? 'W' : t}</button>`).join('')}</span></div><div class="chart">${levelSVG(s)}</div></div>`;
   }).join('')}</div>`;
   body('levels').querySelectorAll('.lcard').forEach(el => {
     const s = el.dataset.sym;
@@ -1177,11 +1217,11 @@ function econTag(it) {
 /* Economy table + weekly economic calendar from the morning brief (shown in the Economy section) */
 function econFromBrief(E) {
   let h = '';
+  if (E.calendar) h += bmore(`ECONOMIC CALENDAR · ${(E.calendar.week || '').toUpperCase()} · TIMES ET · ★ = MARKET-MOVING`, `<div class="mb-cal">${(E.calendar.days || []).map(d => `<div class="day"><b>${esc(d.day)}</b>${(d.events || []).map(e => `<div class="mb-ev${e[2] ? ' key' : ''}"><span class="t">${esc(e[0])}</span>${esc(e[1])}</div>`).join('') || '<div class="mb-ev d">nothing scheduled</div>'}</div>`).join('')}</div>${E.calendar.note ? `<div class="hint" style="margin-top:4px">${esc(E.calendar.note)}</div>` : ''}<div class="mb-src">${blinks(E.calendar.sources)}</div>`, true);
   if (E.items) h += bmore(`ECONOMY · ${E.asof || ''}`, `<ol class="takeaways">${(E.takeaways || []).map(t => `<li>${esc(t)}</li>`).join('')}</ol>
     <table><thead><tr><th>RELEASE</th><th class="l">PERIOD</th><th class="l">RELEASED</th><th>ACTUAL</th><th>EXPECTED</th><th>PRIOR</th><th class="l">RESULT</th></tr></thead><tbody>
     ${E.items.map(i => `<tr><td>${esc(i.name)}</td><td class="l">${esc(i.period)}</td><td class="l">${esc(i.date)}</td><td class="num">${esc(i.actual)}</td><td class="num">${esc(i.expected)}</td><td class="num d">${esc(i.prior)}</td><td class="l">${bchip(i.res, i.res === 'inline' ? 'in line' : i.res)}</td></tr>`).join('')}</tbody></table>
     ${(E.upcoming || []).map(u => `<div class="mb-ev"><span class="t">${esc(u[0])}</span>${esc(u[1])}</div>`).join('')}<div class="mb-src">${blinks(E.sources)}</div>`, true);
-  if (E.calendar) h += bmore(`ECONOMIC CALENDAR · ${(E.calendar.week || '').toUpperCase()} · TIMES ET · ★ = MARKET-MOVING`, `<div class="mb-cal">${(E.calendar.days || []).map(d => `<div class="day"><b>${esc(d.day)}</b>${(d.events || []).map(e => `<div class="mb-ev${e[2] ? ' key' : ''}"><span class="t">${esc(e[0])}</span>${esc(e[1])}</div>`).join('') || '<div class="mb-ev d">nothing scheduled</div>'}</div>`).join('')}</div>${E.calendar.note ? `<div class="hint" style="margin-top:4px">${esc(E.calendar.note)}</div>` : ''}<div class="mb-src">${blinks(E.calendar.sources)}</div>`, true);
   return h;
 }
 function renderEcon() {

@@ -1,5 +1,5 @@
 """
-Charles Schwab proxy for the NDX Breadth Dashboard.  Runs on http://localhost:3003
+Charles Schwab proxy for the Nasdaq Dashboard.  Runs on http://localhost:3003
 
 Same endpoints and response shapes as yahoo-proxy and webull-proxy:
   GET /api/health

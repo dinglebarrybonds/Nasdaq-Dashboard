@@ -1,4 +1,4 @@
-// NQ Dashboard desktop app (shared version).
+// Nasdaq Dashboard desktop app (shared version).
 // Starts the Yahoo, Alpaca, Webull and Schwab proxies in the background with the Python inside the app,
 // opens the dashboard in its own window, keeps itself and the dashboard pages up to date from GitHub,
 // and stops the proxies it started on exit.
@@ -235,7 +235,7 @@ function checkApp() { if (updater && !appReady) updater.checkForUpdates().catch(
 
 function showBanner() {
   if (!win || win.isDestroyed() || !appReady || barHidden) return;
-  const msg = `NQ Dashboard ${appReady} is ready. It installs by itself when you close the app.`;
+  const msg = `Nasdaq Dashboard ${appReady} is ready. It installs by itself when you close the app.`;
   const js = `(() => {
     if (document.getElementById('nqUpd')) return;
     const d = document.createElement('div'); d.id = 'nqUpd';
@@ -288,18 +288,18 @@ function wireLinks(w) {
 }
 
 function loadingPage(msg) {
-  return 'data:text/html;charset=utf-8,' + encodeURIComponent(`<html><body style="margin:0;background:#0b0f16;color:#9aa4b2;font:14px Segoe UI,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh"><div style="text-align:center"><div style="font-size:18px;color:#e5e7eb;margin-bottom:8px">NQ Dashboard</div>${msg}</div></body></html>`);
+  return 'data:text/html;charset=utf-8,' + encodeURIComponent(`<html><body style="margin:0;background:#0b0f16;color:#9aa4b2;font:14px Segoe UI,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh"><div style="text-align:center"><div style="font-size:18px;color:#e5e7eb;margin-bottom:8px">Nasdaq Dashboard</div>${msg}</div></body></html>`);
 }
 
 async function createWindow() {
   const s = loadState();
-  win = new BrowserWindow(windowOptions({ x: s.x, y: s.y, width: s.width || 1600, height: s.height || 1000, title: 'NQ Dashboard', show: false }));
+  win = new BrowserWindow(windowOptions({ x: s.x, y: s.y, width: s.width || 1600, height: s.height || 1000, title: 'Nasdaq Dashboard', show: false }));
   if (s.maximized) win.maximize();
   wireLinks(win);
   win.once('ready-to-show', () => win.show());
   win.on('close', saveState);
   win.on('closed', () => { win = null; });
-  win.on('page-title-updated', e => { e.preventDefault(); win.setTitle('NQ Dashboard'); });
+  win.on('page-title-updated', e => { e.preventDefault(); win.setTitle('Nasdaq Dashboard'); });
   win.webContents.on('did-finish-load', () => showBanner());
   await win.loadURL(loadingPage('Starting the data feed…'));
 
@@ -308,7 +308,7 @@ async function createWindow() {
   const { py, status } = await startProxies();
   await pages;
   if (!py && status.some(x => x.includes('Python not found'))) {
-    dialog.showErrorBox('NQ Dashboard', 'Python was not found, so the data feed could not start.\n\nThe dashboard will open with sample data.');
+    dialog.showErrorBox('Nasdaq Dashboard', 'Python was not found, so the data feed could not start.\n\nThe dashboard will open with sample data.');
   }
   await showDashboard();
   setUpUpdater();

@@ -1,5 +1,5 @@
 """
-Webull proxy for the NDX Breadth Dashboard.  Runs on http://localhost:3001
+Webull proxy for the Nasdaq Dashboard.  Runs on http://localhost:3001
 
 Gives the dashboard the SAME endpoints and response shapes as yahoo-proxy:
   GET /api/health

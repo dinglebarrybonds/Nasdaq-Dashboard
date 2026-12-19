@@ -1,12 +1,12 @@
 """
-Yahoo proxy for the NDX Breadth Dashboard.
+Yahoo proxy for the Nasdaq Dashboard.
 Standard library only. Runs on http://localhost:3002
 
 Endpoints
   GET /api/health
-  GET /api/history/{SYM}?bars=300            daily closes
+  GET /api/history/{SYM}?bars=300            daily closes (/VX = VIX futures, from Cboe)
   GET /api/intraday/{SYM}?bars=400&tf=2      tf-minute closes + key levels
-  GET /api/hourly/{SYM}?bars=250&tf=1h       OHLCV candles (1m 5m 15m 30m 1h 4h 1d)
+  GET /api/hourly/{SYM}?bars=250&tf=1h       OHLCV candles (1m 5m 15m 30m 1h 4h 1d 1w)
   GET /api/news?limit=60                     RSS headlines (feeds in config.json)
   GET /api/sentiment                         Stocktwits sentiment (symbols in config.json)
 """
@@ -160,6 +160,8 @@ def to_et(ms):
 
 # ---------- daily history ----------
 def get_history(sym, bars):
+    if sym.strip().upper() == "/VX":
+        return get_vx_history(bars)
     ysym = yahoo_symbol(sym)
     key = f"hist:{ysym}"
     hit = cache_get(key, TTL_DAILY)
@@ -183,6 +185,92 @@ def get_history(sym, bars):
             else:
                 raise
     return {"closes": hit["closes"][-bars:], "lastT": hit["lastT"], "stale": hit.get("stale", False)}
+
+
+# ---------- VIX futures (Yahoo has no history for them; Cboe publishes each contract's daily settlements) ----------
+VX_URL = "https://cdn.cboe.com/data/us/futures/market_statistics/historical_data/VX/VX_%s.csv"
+
+
+def vx_expiry(year, month):
+    """Wednesday 30 days before the third Friday of the following month (a holiday can make it a day earlier)."""
+    y, m = (year + 1, 1) if month == 12 else (year, month + 1)
+    first = datetime(y, m, 1)
+    third_friday = first + timedelta(days=(4 - first.weekday()) % 7 + 14)
+    return third_friday - timedelta(days=30)
+
+
+def vx_contract(year, month, today):
+    """(expiry 'YYYY-MM-DD', {trade date: settlement}). Expired contracts never change, so they stay on disk."""
+    exp = vx_expiry(year, month)
+    err = None
+    for d in (exp, exp - timedelta(days=1)):
+        day = d.strftime("%Y-%m-%d")
+        disk = os.path.join(CACHE_DIR, f"VX_{day}.json")
+        if os.path.exists(disk):
+            with open(disk, "r", encoding="utf-8") as f:
+                return day, json.load(f)
+        try:
+            raw = http_get(VX_URL % day).decode("utf-8", "replace")
+        except urllib.error.HTTPError as e:
+            if e.code not in (403, 404):
+                raise
+            err = e
+            continue
+        rows = {}
+        for line in raw.splitlines():
+            f = line.split(",")
+            if len(f) > 6 and re.match(r"\d{4}-\d\d-\d\d$", f[0]):
+                try:
+                    v = float(f[6])
+                except ValueError:
+                    continue
+                if v > 0:
+                    rows[f[0]] = v
+        if not rows:
+            raise ValueError("no settlements in the Cboe file")
+        if day < (today - timedelta(days=5)).strftime("%Y-%m-%d"):
+            with open(disk, "w", encoding="utf-8") as fh:
+                json.dump(rows, fh)
+        return day, rows
+    raise err
+
+
+def get_vx_history(bars):
+    """Front-month VIX futures: each contract is used until the day before it expires."""
+    hit = cache_get("vx", 900)
+    if hit is None:
+        now = to_et(int(time.time() * 1000))
+        today = datetime(now.year, now.month, now.day)
+        key = today.strftime("%Y-%m-%d")
+        y, m = today.year, today.month
+        if vx_expiry(y, m) <= today:
+            y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+        label = datetime(y, m, 1).strftime("%b %Y")
+        months = []
+        for _ in range(16):
+            months.append((y, m))
+            y, m = (y - 1, 12) if m == 1 else (y, m - 1)
+        months.reverse()
+        days, start, rows = [], None, {}
+        for ym in months:
+            exp, rows = vx_contract(ym[0], ym[1], today)
+            if start:
+                days += [(d, rows[d]) for d in sorted(rows) if start <= d < exp]
+            start = exp
+        if len(days) > 1 and days[-2][0] in rows:
+            days[-2] = (days[-2][0], rows[days[-2][0]])   # the day's change always compares the same contract
+        # During the trading day Cboe's file still ends yesterday; add today's delayed price from Yahoo.
+        try:
+            meta = yahoo_chart("^VXIND1", "1d", "1d")["meta"]
+            t = to_et(int(meta["regularMarketTime"]) * 1000).strftime("%Y-%m-%d")
+            if t == key and t > days[-1][0]:
+                days.append((t, float(meta["regularMarketPrice"])))
+        except Exception as e:
+            log(f"  /VX: no price for today yet ({e})")
+        last = datetime.strptime(days[-1][0], "%Y-%m-%d").replace(hour=20, tzinfo=timezone.utc)
+        hit = {"closes": [v for _, v in days], "lastT": int(last.timestamp() * 1000), "contract": label}
+        cache_put("vx", hit)
+    return {**hit, "closes": hit["closes"][-bars:], "stale": False}
 
 
 # ---------- intraday ----------
@@ -279,8 +367,22 @@ def get_intraday(sym, bars, tf):
 TF_PLAN = {
     "1m": ("5d", "1m", 60), "5m": ("1mo", "5m", 300), "15m": ("1mo", "15m", 900),
     "30m": ("1mo", "30m", 1800), "1h": ("6mo", "60m", 3600),
-    "4h": ("2y", "60m", 14400), "1d": ("2y", "1d", None),
+    "4h": ("2y", "60m", 14400), "1d": ("2y", "1d", None), "1w": ("5y", "1wk", None),
 }
+
+
+def merge_weeks(rows):
+    """Yahoo adds the latest day as an extra row after the current week; fold it into that week."""
+    out = []
+    for r in rows:
+        d = to_et(r["t"])
+        monday = (d - timedelta(days=d.weekday())).strftime("%Y-%m-%d")
+        if out and out[-1][0] == monday:
+            w = out[-1][1]
+            w["h"], w["l"], w["c"] = max(w["h"], r["h"]), min(w["l"], r["l"]), r["c"]
+        else:
+            out.append((monday, dict(r)))
+    return [r for _, r in out]
 
 
 def get_hourly(sym, bars, tf):
@@ -292,12 +394,14 @@ def get_hourly(sym, bars, tf):
     ysym = yahoo_symbol(sym)
     rng, interval, agg = TF_PLAN[tf]
     key = f"c:{ysym}:{tf}"
-    ttl = TTL_INTRA if tf in ("1m", "5m") else (TTL_DAILY if tf == "1d" else 120)
+    ttl = TTL_INTRA if tf in ("1m", "5m") else (TTL_DAILY if tf in ("1d", "1w") else 120)
     hit = cache_get(key, ttl)
     if hit is None:
         rows = rows_from_chart(yahoo_chart(ysym, rng, interval, prepost=False))
         if tf == "4h":
             rows = aggregate(rows, 14400)
+        if tf == "1w":
+            rows = merge_weeks(rows)
         hit = rows
         cache_put(key, hit)
     return {"candles": hit[-bars:], "source": "yahoo"}

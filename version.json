@@ -1,12 +1,12 @@
 {
-  "version": "2026.12.19-14",
-  "notes": "Index futures (NQ, ES, RTY, YM) added to the Breadth section with daily moving averages.",
-  "min_app": "1.3.0",
+  "version": "2026.12.19-16",
+  "notes": "New name: Nasdaq Dashboard. Gold, oil, 10-year note, VIX futures and DXY in the futures table. Weekly charts, with levels from weekly bounces and rejections. Economic calendar on top of Economy.",
+  "min_app": "1.3.1",
   "files": [
     "ndx-breadth-dashboard.html",
     "morning-brief-dashboard.html",
     "morning-brief.js",
     "dashboard.ico"
   ],
-  "hash": "a541bc4d48679565beafd46b058b033281c65ab4a9d507bcc014bd66147f84d5"
+  "hash": "92add9fe036a8b93e576028f6caaef6fb1990a3d7354066652b876d6b3d807f3"
 }

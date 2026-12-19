@@ -1,4 +1,4 @@
-# NQ Dashboard
+# Nasdaq Dashboard
 
 A tool for market prep and intraday monitoring focused on the Nasdaq 100.
 
@@ -8,7 +8,7 @@ Made by Dinglebarrybonds. Free to use. This is not investment advice.
 
 - **Morning brief**: today's economic calendar with results and a bullish / neutral / bearish rating for each release, a short market overview, the main stories, and top news. It updates several times each weekday morning (about 5:30, 8:35, 9:46, 10:01 and 11:31 AM ET) and on Saturdays and Sundays (about 5:00 AM and 6:01 PM ET).
 - **Economy and earnings**: the latest data releases, this week's economic calendar, recent earnings with takeaways, and this week's earnings calendar.
-- **Breadth**: how many Nasdaq-100 stocks are above their 20, 50 and 200-day averages, with a 90-day history.
+- **Breadth**: how many Nasdaq-100 stocks are above their 20, 50 and 200-day averages, with a 90-day history. It also shows where the index futures (NQ, ES, RTY, YM), gold, oil, the 10-year note, VIX futures and the dollar index sit against the same averages.
 - **Leaders and laggards**: advancers and decliners plus a heat map.
 - **Charts**: intraday and key-level charts for SPY, QQQ, IWM, DIA and the largest stocks.
 - **Alerts and event pop-ups**: a pop-up one minute before each economic release.
@@ -17,9 +17,9 @@ It works right away with Yahoo Finance prices, which are delayed about 10 to 15 
 
 ## Install (Windows)
 
-1. Open the **Releases** page of this repository and download `NQ-Dashboard-Setup-<version>.exe`.
+1. Open the **Releases** page of this repository and download `Nasdaq-Dashboard-Setup-<version>.exe`.
 2. Run it. Windows may show "Windows protected your PC" because the app is not code-signed. Click **More info**, then **Run anyway**.
-3. The app installs for your user only and opens. Use the **NQ Dashboard** shortcut after that.
+3. The app installs for your user only and opens. Use the **Nasdaq Dashboard** shortcut after that.
 
 Everything it needs, including Python, is inside the app.
 

@@ -1,5 +1,5 @@
 """
-Alpaca proxy for the NDX Breadth Dashboard.  Runs on http://localhost:3004
+Alpaca proxy for the Nasdaq Dashboard.  Runs on http://localhost:3004
 
 Same endpoints and response shapes as the other proxies:
   GET /api/health

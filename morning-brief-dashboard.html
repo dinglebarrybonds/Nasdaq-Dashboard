@@ -85,8 +85,8 @@ ul.pts{margin:4px 0 0 16px;padding:0;font-size:12.5px} ul.pts li{margin:2px 0}
   <span id="srcNote"></span>
   <span class="spacer"></span>
   <nav>
-    <a href="#outlook">Outlook</a><a href="#items">Top 9</a><a href="#news">News</a><a href="#econ">Economy</a><a href="#cal">Calendar</a><a href="#earn">Earnings</a><a href="#caps">Caps</a><a href="#sources">Sources</a>
-    <a href="ndx-breadth-dashboard.html" title="Open the NDX breadth dashboard">Dashboard ↗</a>
+    <a href="#outlook">Outlook</a><a href="#items">Top 9</a><a href="#news">News</a><a href="#cal">Calendar</a><a href="#econ">Economy</a><a href="#earn">Earnings</a><a href="#caps">Caps</a><a href="#sources">Sources</a>
+    <a href="ndx-breadth-dashboard.html" title="Open the Nasdaq breadth dashboard">Dashboard ↗</a>
   </nav>
 </header>
 <main id="main"></main>
@@ -136,6 +136,12 @@ ul.pts{margin:4px 0 0 16px;padding:0;font-size:12.5px} ul.pts li{margin:2px 0}
 
   // economy
   var E = B.econ || {};
+  if (E.calendar) {
+    var c = E.calendar;
+    h += panel('cal', 'ECONOMIC CALENDAR · ' + (c.week || '').toUpperCase(), 'times ET · ★ = market-moving', '<div class="cal">' + (c.days || []).map(function (d) {
+      return '<div class="day"><b>' + esc(d.day) + '</b>' + ((d.events || []).length ? d.events.map(function (e) { return '<div class="ev' + (e[2] ? ' key' : '') + '"><span class="t">' + esc(e[0]) + '</span>' + esc(e[1]) + '</div>'; }).join('') : '<div class="ev" style="color:var(--dim)">nothing scheduled</div>') + '</div>';
+    }).join('') + '</div>' + (c.note ? '<div class="note">' + esc(c.note) + '</div>' : '') + '<div class="src">' + links(c.sources) + '</div>');
+  }
   if (E.items) {
     var et = '<ol class="tk">' + (E.takeaways || []).map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ol>';
     et += '<table><thead><tr><th>RELEASE</th><th>PERIOD</th><th>RELEASED</th><th class="n">ACTUAL</th><th class="n">EXPECTED</th><th class="n">PRIOR</th><th>RESULT</th></tr></thead><tbody>' +
@@ -143,12 +149,6 @@ ul.pts{margin:4px 0 0 16px;padding:0;font-size:12.5px} ul.pts li{margin:2px 0}
     if (E.upcoming && E.upcoming.length) et += '<div class="note" style="margin-top:10px"><b>Next up:</b></div>' + E.upcoming.map(function (u) { return '<div class="ev"><span class="t">' + esc(u[0]) + '</span>' + esc(u[1]) + '</div>'; }).join('');
     if (E.sources) et += '<div class="src">' + links(E.sources) + '</div>';
     h += panel('econ', 'ECONOMY', E.asof, et);
-  }
-  if (E.calendar) {
-    var c = E.calendar;
-    h += panel('cal', 'ECONOMIC CALENDAR · ' + (c.week || '').toUpperCase(), 'times ET · ★ = market-moving', '<div class="cal">' + (c.days || []).map(function (d) {
-      return '<div class="day"><b>' + esc(d.day) + '</b>' + ((d.events || []).length ? d.events.map(function (e) { return '<div class="ev' + (e[2] ? ' key' : '') + '"><span class="t">' + esc(e[0]) + '</span>' + esc(e[1]) + '</div>'; }).join('') : '<div class="ev" style="color:var(--dim)">nothing scheduled</div>') + '</div>';
-    }).join('') + '</div>' + (c.note ? '<div class="note">' + esc(c.note) + '</div>' : '') + '<div class="src">' + links(c.sources) + '</div>');
   }
 
   // earnings

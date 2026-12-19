@@ -1,4 +1,4 @@
-NQ Dashboard desktop app (Electron)
+Nasdaq Dashboard desktop app (Electron)
 ===================================
 
 Most people should install the app from the Releases page on GitHub instead.

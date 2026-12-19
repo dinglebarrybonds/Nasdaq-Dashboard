@@ -132,7 +132,7 @@ function say(cls,msg){const e=$('#status');e.className='card '+cls;if(e.textCont
 let hold=0;
 async function poll(){try{const j=await(await fetch('/api/health',{cache:'no-store'})).json();
   if(Date.now()>hold)say(j.state==='ready'?'ready':j.state==='error'?'error':'wait',j.message||j.state);
-  $('#offCard').hidden=j.state==='setup';show(j)}catch(e){say('error','The helper program is not running. Reopen the NQ Dashboard.')}}
+  $('#offCard').hidden=j.state==='setup';show(j)}catch(e){say('error','The helper program is not running. Reopen the Nasdaq Dashboard.')}}
 async function act(btn,fn){btn.disabled=true;try{await fn();hold=0}catch(e){say('error',e.message);hold=Date.now()+12000}btn.disabled=false;poll()}
 $('#off').onclick=e=>{if(confirm('Delete the saved keys from this computer?'))act(e.target,()=>post('/connect/forget'))};
 __SCRIPT__
