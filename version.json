@@ -1,0 +1,12 @@
+{
+  "version": "2026.12.19-1",
+  "notes": "First release.",
+  "min_app": "1.0.0",
+  "files": [
+    "ndx-breadth-dashboard.html",
+    "morning-brief-dashboard.html",
+    "morning-brief.js",
+    "dashboard.ico"
+  ],
+  "hash": "8e7b572017317ecf"
+}

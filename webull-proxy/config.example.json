@@ -1,0 +1,5 @@
+{
+  "app_key": "PUT_YOUR_APP_KEY_HERE",
+  "app_secret": "PUT_YOUR_APP_SECRET_HERE",
+  "environment": "production"
+}

@@ -1,0 +1,291 @@
+// NQ Dashboard desktop app (shared version).
+// Starts the Yahoo proxy in the background with the Python that ships inside the app,
+// opens the dashboard in its own window, keeps the dashboard pages up to date from GitHub,
+// and stops the proxy it started on exit.
+//
+// Two ways to run it:
+//  - Installed (from the GitHub Release): everything it needs is in the install folder.
+//  - From source (npm start in app/): uses the files in the folder above and your own Python 3.10+.
+const { app, BrowserWindow, shell, dialog, ipcMain } = require('electron');
+const { spawn, spawnSync, execFile } = require('child_process');
+const path = require('path');
+const fs = require('fs');
+const http = require('http');
+const https = require('https');
+
+const REPO = 'dinglebarrybonds/nq-dashboard-share';
+const RAW = process.env.NQ_UPDATE_URL || `https://raw.githubusercontent.com/${REPO}/main`;   // NQ_UPDATE_URL: for testing only
+const RELEASES = `https://github.com/${REPO}/releases/latest`;
+const PACKED = app.isPackaged;
+const UPDATES_ON = PACKED || process.env.NQ_UPDATE_TEST === '1';
+
+const BUNDLED = PACKED ? path.join(process.resourcesPath, 'content') : path.join(__dirname, '..');
+const USER_CONTENT = () => path.join(app.getPath('userData'), 'content');
+const ICON = path.join(BUNDLED, 'dashboard.ico');
+const LOG_DIR = () => (PACKED ? path.join(app.getPath('userData'), 'logs') : path.join(__dirname, 'logs'));
+
+const PROXIES = [
+  { name: 'Yahoo proxy', dir: path.join(BUNDLED, 'yahoo-proxy'), port: 3002 },
+  // Webull only when running from source and the user has made webull-proxy/config.json
+  ...(PACKED ? [] : [{ name: 'Webull proxy', dir: path.join(BUNDLED, 'webull-proxy'), port: 3001,
+    enabled: () => fs.existsSync(path.join(BUNDLED, 'webull-proxy', 'config.json')) }]),
+];
+
+let win = null;
+let quitting = false;
+let pendingUpdate = null;
+const started = new Map();   // proxy name -> child process this app started
+
+app.setAppUserModelId('NQDashboard.Share');
+// own settings folder, so it never mixes with a from-source copy on the same computer
+if (PACKED) app.setPath('userData', path.join(app.getPath('appData'), 'NQ-Dashboard'));
+
+/* ---------------- versions and content folder ---------------- */
+function readVersion(dir) {
+  try { return JSON.parse(fs.readFileSync(path.join(dir, 'version.json'), 'utf8')); } catch (e) { return null; }
+}
+function cmpVer(a, b) {   // "2026.12.19-2" style; compares every number in order
+  const x = String(a || '0').match(/\d+/g) || [0], y = String(b || '0').match(/\d+/g) || [0];
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const d = (+x[i] || 0) - (+y[i] || 0);
+    if (d) return d > 0 ? 1 : -1;
+  }
+  return 0;
+}
+// the newer of: the pages that came with the app, or pages downloaded by an update
+function contentDir() {
+  if (!UPDATES_ON) return BUNDLED;
+  const b = readVersion(BUNDLED), u = readVersion(USER_CONTENT());
+  const ok = u && fs.existsSync(path.join(USER_CONTENT(), 'ndx-breadth-dashboard.html'));
+  return ok && cmpVer(u.version, b && b.version) > 0 ? USER_CONTENT() : BUNDLED;
+}
+
+/* ---------------- Python + proxies ---------------- */
+function findPython() {
+  if (PACKED) {
+    const exe = path.join(process.resourcesPath, 'python', 'python.exe');
+    return fs.existsSync(exe) ? { cmd: exe, pre: [] } : null;
+  }
+  const candidates = [
+    ['py', ['-3']],
+    [path.join(process.env.LOCALAPPDATA || '', 'Programs', 'Python', 'Python312', 'python.exe'), []],
+    ['python', []],
+    ['python3', []],
+  ];
+  for (const [cmd, pre] of candidates) {
+    try {
+      const r = spawnSync(cmd, [...pre, '--version'], { windowsHide: true, timeout: 8000 });
+      if (r.status === 0) return { cmd, pre };
+    } catch (e) { /* try the next one */ }
+  }
+  return null;
+}
+
+function healthy(port) {
+  return new Promise(resolve => {
+    const req = http.get({ host: '127.0.0.1', port, path: '/api/health', timeout: 2000 }, res => {
+      res.resume();
+      resolve(res.statusCode === 200);
+    });
+    req.on('error', () => resolve(false));
+    req.on('timeout', () => { req.destroy(); resolve(false); });
+  });
+}
+
+async function waitHealthy(port, ms) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (await healthy(port)) return true;
+    await new Promise(r => setTimeout(r, 500));
+  }
+  return false;
+}
+
+function startProxy(p, py, attempt = 1) {
+  fs.mkdirSync(LOG_DIR(), { recursive: true });
+  const log = fs.createWriteStream(path.join(LOG_DIR(), p.name.split(' ')[0].toLowerCase() + '.log'), { flags: 'a' });
+  log.write(`\n===== ${new Date().toLocaleString()} starting ${p.name} (attempt ${attempt}) =====\n`);
+  const child = spawn(py.cmd, [...py.pre, '-u', 'server.py'], {
+    cwd: p.dir, windowsHide: true, env: { ...process.env, PYTHONIOENCODING: 'utf-8' },
+  });
+  child.stdout.pipe(log, { end: false });
+  child.stderr.pipe(log, { end: false });
+  started.set(p.name, child);
+  child.on('exit', async code => {
+    log.write(`----- ${p.name} exited with code ${code} -----\n`);
+    if (started.get(p.name) === child) started.delete(p.name);
+    if (quitting) return;
+    if (await healthy(p.port)) return;   // another copy is already serving the port
+    if (attempt < 3) setTimeout(() => startProxy(p, py, attempt + 1), 3000);
+  });
+}
+
+async function startProxies() {
+  const py = findPython();
+  const status = [];
+  for (const p of PROXIES) {
+    if (p.enabled && !p.enabled()) { status.push(`${p.name}: not set up`); continue; }
+    if (await healthy(p.port)) { status.push(`${p.name}: already running, reused`); continue; }
+    if (!py) { status.push(`${p.name}: Python not found`); continue; }
+    startProxy(p, py);
+    status.push(`${p.name}: started`);
+  }
+  await Promise.all(PROXIES.filter(p => !p.enabled || p.enabled()).map(p => waitHealthy(p.port, 20000)));
+  return { py, status };
+}
+
+function stopProxies() {
+  for (const [, child] of started) {
+    try { execFile('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true }); } catch (e) { /* already gone */ }
+  }
+  started.clear();
+}
+
+/* ---------------- updates (dashboard pages only) ---------------- */
+function get(url, ms = 20000) {
+  return new Promise((resolve, reject) => {
+    const req = (url.startsWith('http:') ? http : https).get(url, { headers: { 'User-Agent': 'NQ-Dashboard-app', 'Cache-Control': 'no-cache' }, timeout: ms }, res => {
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) { res.resume(); return resolve(get(res.headers.location, ms)); }
+      if (res.statusCode !== 200) { res.resume(); return reject(new Error('HTTP ' + res.statusCode)); }
+      const chunks = [];
+      res.on('data', c => chunks.push(c));
+      res.on('end', () => resolve(Buffer.concat(chunks)));
+    });
+    req.on('error', reject);
+    req.on('timeout', () => { req.destroy(); reject(new Error('timeout')); });
+  });
+}
+
+async function checkForUpdate() {
+  if (!UPDATES_ON) return;
+  let remote;
+  try { remote = JSON.parse((await get(`${RAW}/version.json?t=${Date.now()}`)).toString('utf8')); } catch (e) { return; }   // offline or repo not reachable
+  const local = readVersion(contentDir()) || {};
+  if (!remote || cmpVer(remote.version, local.version) <= 0) return;
+  const needsNewApp = remote.min_app && cmpVer(remote.min_app, app.getVersion()) > 0;
+  pendingUpdate = { ...remote, needsNewApp };
+  showBanner();
+}
+
+function showBanner() {
+  if (!win || win.isDestroyed() || !pendingUpdate) return;
+  const u = pendingUpdate;
+  const msg = u.needsNewApp
+    ? `A new version of the NQ Dashboard app is out (${u.version}). ${u.notes || ''}`
+    : `Update available (${u.version}): ${u.notes || 'dashboard improvements.'}`;
+  const btn = u.needsNewApp ? 'Download' : 'Update now';
+  const js = `(() => {
+    if (document.getElementById('nqUpd')) return;
+    const d = document.createElement('div'); d.id = 'nqUpd';
+    d.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#13233a;border:1px solid #3b82f6;color:#e5e7eb;padding:10px 14px;border-radius:8px;font:13px Segoe UI,sans-serif;display:flex;gap:12px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.5);max-width:80vw';
+    const t = document.createElement('span'); t.textContent = ${JSON.stringify(msg)}; d.appendChild(t);
+    const mk = (label, primary, fn) => { const b = document.createElement('button'); b.textContent = label;
+      b.style.cssText = 'border:0;border-radius:5px;padding:5px 12px;cursor:pointer;font:600 12px Segoe UI,sans-serif;' + (primary ? 'background:#3b82f6;color:#fff' : 'background:#273244;color:#cbd5e1');
+      b.onclick = fn; d.appendChild(b); return b; };
+    const now = mk(${JSON.stringify(btn)}, true, () => { now.textContent = 'Updating…'; now.disabled = true; window.nqUpdate.now(); });
+    mk('Later', false, () => { d.remove(); window.nqUpdate.later(); });
+    document.body.appendChild(d);
+  })()`;
+  win.webContents.executeJavaScript(js).catch(() => {});
+}
+
+async function applyUpdate() {
+  const u = pendingUpdate;
+  if (!u) return;
+  if (u.needsNewApp) { shell.openExternal(RELEASES); return; }
+  const tmp = path.join(app.getPath('userData'), 'content-new');
+  try {
+    fs.rmSync(tmp, { recursive: true, force: true });
+    fs.mkdirSync(tmp, { recursive: true });
+    const files = Array.isArray(u.files) ? u.files : [];
+    if (!files.includes('ndx-breadth-dashboard.html')) throw new Error('update has no dashboard page');
+    for (const f of files) {
+      if (!/^[\w.-]+$/.test(f)) throw new Error('bad file name ' + f);   // plain file names only, no folders
+      const buf = await get(`${RAW}/${encodeURIComponent(f)}?v=${encodeURIComponent(u.version)}`);
+      if (!buf.length) throw new Error('empty file ' + f);
+      fs.writeFileSync(path.join(tmp, f), buf);
+    }
+    fs.writeFileSync(path.join(tmp, 'version.json'), JSON.stringify(u, null, 2));
+    const dest = USER_CONTENT();
+    fs.rmSync(dest, { recursive: true, force: true });
+    fs.renameSync(tmp, dest);
+    pendingUpdate = null;
+    if (win) await win.loadFile(path.join(contentDir(), 'ndx-breadth-dashboard.html'));
+  } catch (e) {
+    dialog.showErrorBox('NQ Dashboard', 'The update could not be downloaded:\n' + e.message + '\n\nThe dashboard keeps working as it is. Try again later.');
+    showBanner();
+  }
+}
+
+ipcMain.on('nq-update-now', () => applyUpdate());
+ipcMain.on('nq-update-later', () => { pendingUpdate = null; });
+
+/* ---------------- window ---------------- */
+const STATE_FILE = () => path.join(app.getPath('userData'), 'window-state.json');
+function loadState() {
+  try { return JSON.parse(fs.readFileSync(STATE_FILE(), 'utf8')); } catch (e) { return { width: 1600, height: 1000, maximized: true }; }
+}
+function saveState() {
+  if (!win || win.isDestroyed()) return;
+  const b = win.getNormalBounds();
+  try { fs.writeFileSync(STATE_FILE(), JSON.stringify({ ...b, maximized: win.isMaximized() })); } catch (e) { /* ignore */ }
+}
+
+function windowOptions(extra = {}) {
+  return {
+    icon: ICON,
+    backgroundColor: '#0b0f16',
+    autoHideMenuBar: true,
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: path.join(__dirname, 'preload.js') },
+    ...extra,
+  };
+}
+
+function wireLinks(w) {
+  w.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('file:')) return { action: 'allow', overrideBrowserWindowOptions: windowOptions({ width: 1300, height: 950 }) };
+    if (/^https?:/i.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  w.webContents.on('will-navigate', (e, url) => {
+    if (/^https?:/i.test(url)) { e.preventDefault(); shell.openExternal(url); }
+  });
+  w.webContents.on('did-create-window', child => wireLinks(child));
+}
+
+function loadingPage(msg) {
+  return 'data:text/html;charset=utf-8,' + encodeURIComponent(`<html><body style="margin:0;background:#0b0f16;color:#9aa4b2;font:14px Segoe UI,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh"><div style="text-align:center"><div style="font-size:18px;color:#e5e7eb;margin-bottom:8px">NQ Dashboard</div>${msg}</div></body></html>`);
+}
+
+async function createWindow() {
+  const s = loadState();
+  win = new BrowserWindow(windowOptions({ x: s.x, y: s.y, width: s.width || 1600, height: s.height || 1000, title: 'NQ Dashboard', show: false }));
+  if (s.maximized) win.maximize();
+  wireLinks(win);
+  win.once('ready-to-show', () => win.show());
+  win.on('close', saveState);
+  win.on('closed', () => { win = null; });
+  win.on('page-title-updated', e => { e.preventDefault(); win.setTitle('NQ Dashboard'); });
+  win.webContents.on('did-finish-load', () => showBanner());
+  await win.loadURL(loadingPage('Starting the data feed…'));
+
+  const { py, status } = await startProxies();
+  if (!py && status.some(x => x.includes('Python not found'))) {
+    dialog.showErrorBox('NQ Dashboard', 'Python was not found, so the data feed could not start.\n\nThe dashboard will open with sample data.');
+  }
+  if (win) await win.loadFile(path.join(contentDir(), 'ndx-breadth-dashboard.html'));
+  checkForUpdate();
+  setInterval(checkForUpdate, 6 * 3600e3);   // and every 6 hours while it stays open
+}
+
+/* ---------------- app lifecycle ---------------- */
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (win) { if (win.isMinimized()) win.restore(); win.focus(); }
+  });
+  app.whenReady().then(createWindow);
+  app.on('window-all-closed', () => app.quit());
+  app.on('before-quit', () => { quitting = true; stopProxies(); });
+}

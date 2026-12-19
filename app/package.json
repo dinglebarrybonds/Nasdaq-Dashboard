@@ -1,0 +1,35 @@
+{
+  "name": "nq-dashboard",
+  "productName": "NQ Dashboard",
+  "version": "1.0.0",
+  "description": "A tool for market prep and intraday monitoring focused on the Nasdaq 100.",
+  "author": "Dinglebarrybonds",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.dinglebarrybonds.nqdashboard",
+    "productName": "NQ Dashboard",
+    "artifactName": "NQ-Dashboard-Setup-${version}.${ext}",
+    "directories": { "output": "dist" },
+    "files": ["main.js", "preload.js", "package.json"],
+    "extraResources": [
+      { "from": "../ndx-breadth-dashboard.html", "to": "content/ndx-breadth-dashboard.html" },
+      { "from": "../morning-brief-dashboard.html", "to": "content/morning-brief-dashboard.html" },
+      { "from": "../morning-brief.js", "to": "content/morning-brief.js" },
+      { "from": "../dashboard.ico", "to": "content/dashboard.ico" },
+      { "from": "../version.json", "to": "content/version.json" },
+      { "from": "../yahoo-proxy", "to": "content/yahoo-proxy", "filter": ["server.py", "config.json", "README.txt"] },
+      { "from": "../build/python", "to": "python" }
+    ],
+    "win": { "target": ["nsis"], "icon": "../dashboard.ico" },
+    "nsis": { "oneClick": true, "perMachine": false, "shortcutName": "NQ Dashboard", "deleteAppDataOnUninstall": false }
+  }
+}

@@ -1,0 +1,1305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NDX Breadth + Mega-Cap + Macro MA Monitor</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{
+  --bg:#0b0e13; --panel:#121720; --panel2:#171d28; --line:#232b38; --text:#d6dde8; --dim:#7d8899;
+  --green:#22c55e; --green-bg:rgba(34,197,94,.14); --red:#ef4444; --red-bg:rgba(239,68,68,.14);
+  --yellow:#eab308; --yellow-bg:rgba(234,179,8,.14); --blue:#60a5fa; --orange:#f59e0b; --purple:#a78bfa; --grey:#64748b;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:12px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--blue);text-decoration:none} a:hover{text-decoration:underline}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.mstrip{flex-basis:100%;display:flex;flex-wrap:wrap;gap:22px;align-items:baseline;border-top:1px solid #1d2430;padding-top:5px;font-size:12px}
+.mstrip .mi b{letter-spacing:.04em;color:#b8c2d0;margin-right:6px}.mstrip .mi .v{font-family:var(--mono);color:#fff;font-weight:700;margin-right:6px}
+.mstrip .mi .c{font-family:var(--mono)}.mstrip .note{color:var(--dim);font-size:11px}
+header{position:sticky;top:0;z-index:20;background:#0d1118;border-bottom:1px solid var(--line);padding:8px 12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+header h1{font-size:14px;letter-spacing:.06em;margin:0 8px 0 0;font-weight:700}
+.badge{padding:2px 8px;border-radius:3px;font-weight:700;font-size:11px;letter-spacing:.04em}
+.badge.live{background:var(--green-bg);color:var(--green);border:1px solid var(--green)}
+.badge.mock{background:#1e2430;color:#9aa4b2;border:1px solid var(--grey)}
+.badge.loading{background:var(--yellow-bg);color:var(--yellow);border:1px solid var(--yellow)}
+#credit{color:var(--dim);font-size:11px;margin-right:6px} #credit #updated{color:#b8c2d0}
+#asof{color:var(--dim)} #progress{color:var(--yellow)}
+select,button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:3px;padding:3px 8px;font:inherit;cursor:pointer}
+button:hover{border-color:#3a4558}
+.spacer{flex:1}
+#sectionsBar{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:6px 12px;border-bottom:1px solid var(--line);background:#0d1118}
+#sectionsBar .lbl{color:var(--dim);font-weight:700;letter-spacing:.06em;margin-right:4px}
+#sectionsBar button{font-size:11px;padding:2px 7px;color:var(--dim)}
+#sectionsBar button.on{color:var(--text);background:#1f2a3a;border-color:#35507a}
+#sectionsBar button.allnone{margin-left:6px;font-style:italic}
+main{padding:10px;display:flex;flex-direction:column;gap:10px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:4px}
+.panel>.ph{display:flex;align-items:center;gap:10px;padding:6px 10px;border-bottom:1px solid var(--line);background:var(--panel2)}
+.panel>.ph h2{margin:0;font-size:11.5px;letter-spacing:.07em;font-weight:700}
+.panel>.ph .st{color:var(--dim);font-size:11px;margin-left:auto}
+.panel>.pb{padding:10px}
+.panel.joined{margin-top:-11px;border-top:0;border-radius:0 0 4px 4px}   /* levels hangs under intraday: one Charts section */
+.empty{color:var(--dim);padding:8px}
+/* breadth cards */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:8px 10px;text-align:center}
+.card .t{color:var(--dim);font-size:11px;letter-spacing:.05em;font-weight:600}
+.card .big{font-size:22px;font-weight:700;margin-top:2px}
+.card .sub{color:var(--dim);font-size:11px}
+.g{color:var(--green)} .r{color:var(--red)} .y{color:var(--yellow)} .d{color:var(--dim)}
+/* tables */
+table{border-collapse:collapse;width:100%}
+th{color:var(--dim);font-weight:600;font-size:10.5px;letter-spacing:.05em;text-align:right;padding:4px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child,th.l,td.l{text-align:left}
+td{padding:3px 6px;border-bottom:1px solid #1a212c;text-align:right;white-space:nowrap}
+tr:hover td{background:#18202c}
+.pill{display:inline-block;min-width:74px;padding:1px 6px;border-radius:3px;font-family:var(--mono);font-size:11px;text-align:center}
+.pill.up{background:var(--green-bg);color:var(--green)} .pill.dn{background:var(--red-bg);color:var(--red)} .pill.na{background:#1b212b;color:var(--dim)}
+.tag{display:inline-block;padding:1px 6px;border-radius:3px;font-size:10.5px;font-weight:700;letter-spacing:.04em}
+.tag.up{background:var(--green-bg);color:var(--green)} .tag.dn{background:var(--red-bg);color:var(--red)} .tag.mx{background:var(--yellow-bg);color:var(--yellow)} .tag.na{background:#1b212b;color:var(--dim)}
+.sym{font-weight:700;font-family:var(--mono)}
+.nm{color:var(--dim);max-width:220px;overflow:hidden;text-overflow:ellipsis}
+/* heatmap */
+.heat{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));grid-auto-rows:44px;grid-auto-flow:dense;gap:2px}
+.heat div{border-radius:2px;padding:3px 4px;overflow:hidden;display:flex;flex-direction:column;justify-content:center;align-items:center;color:#fff;cursor:default}
+.adcols{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.adcol{border:1px solid var(--line);border-radius:4px;background:var(--panel2)}
+.adcol h3{margin:0;padding:6px 10px;font-size:11.5px;letter-spacing:.05em;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+.adcol h3 .adn{font-size:16px;font-weight:700;letter-spacing:0}
+.adcol .lst{max-height:340px;overflow-y:auto;overflow-x:hidden}
+.adcol td.nm{max-width:0;width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adcol table{width:100%}
+.adsort{display:flex;gap:4px;align-items:center;margin-bottom:8px;font-size:11.5px;color:var(--dim)}
+.adsort button{background:#1a2130;border:1px solid var(--line);color:#b8c2d0;border-radius:3px;padding:2px 9px;cursor:pointer;font-size:11.5px}
+.adsort button.on{background:#25324a;color:#fff;border-color:#3b82f6}
+th.adth{cursor:pointer;user-select:none;position:sticky;top:0;background:var(--panel2);z-index:1}
+th.adth:hover{color:#fff}
+th.adth.on{color:#60a5fa}
+.heat b{font-family:var(--mono);font-size:11px} .heat span{font-family:var(--mono);font-size:10.5px;opacity:.9}
+/* intraday */
+.igrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:8px}
+.icard{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:6px}
+.icard .top{display:flex;gap:6px;align-items:baseline;margin-bottom:2px}
+.icard svg{display:block;width:100%;height:auto}
+.legend{display:flex;gap:12px;color:var(--dim);font-size:11px;margin-bottom:6px;flex-wrap:wrap}
+.legend i{display:inline-block;width:14px;height:2px;vertical-align:middle;margin-right:4px}
+/* alerts */
+.alist{max-height:420px;overflow:auto}
+.arow{display:flex;gap:8px;padding:3px 4px;border-bottom:1px solid #1a212c;align-items:baseline}
+.arow .tm{color:var(--dim);font-family:var(--mono);min-width:62px}
+.arow .ar{font-weight:700;min-width:12px}
+.arow .s{font-family:var(--mono);font-weight:700;min-width:46px}
+.split{display:grid;grid-template-columns:2fr 1fr;gap:10px}
+@media (max-width:900px){.split{grid-template-columns:1fr}}
+/* levels */
+.lgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(560px,1fr));gap:8px}
+.lcard{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:6px}
+.lcard .top{display:flex;gap:6px;align-items:center;margin-bottom:4px;flex-wrap:wrap}
+.lcard .tfs button{font-size:10.5px;padding:1px 6px}
+.lcard .tfs button.on{background:#1f2a3a;border-color:#35507a}
+.lcard svg{display:block;width:100%;height:auto;cursor:crosshair;user-select:none}
+.hint{color:var(--dim);font-size:11px}
+/* econ */
+.takeaways{margin:0 0 10px 18px;padding:0} .takeaways li{margin:2px 0}
+.cal td{white-space:normal}
+.src{color:var(--dim);font-size:11px;margin-top:8px;word-break:break-all}
+/* morning brief */
+.mb-asof{font-weight:700;padding:2px 9px;border-radius:3px;background:var(--yellow-bg);color:var(--yellow);border:1px solid var(--yellow);font-size:11.5px}
+.mb-asof.fresh{background:var(--green-bg);color:var(--green);border-color:var(--green)}
+.mb-chip{display:inline-block;padding:1px 7px;border-radius:3px;font-size:10.5px;font-weight:700;letter-spacing:.04em;white-space:nowrap;text-transform:uppercase}
+.mb-bull,.mb-bullish-mild,.mb-neutral-bull,.mb-beat,.mb-cool{background:var(--green-bg);color:var(--green)}
+.mb-bear,.mb-bearish-mild,.mb-neutral-bear,.mb-miss,.mb-hot{background:var(--red-bg);color:var(--red)}
+.mb-neutral,.mb-inline,.mb-unknown{background:#1e2430;color:#9aa4b2}
+.mb-outlook{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;margin-bottom:10px}
+.mb-outlook .mb-chip{font-size:11.5px;padding:3px 9px;margin-top:1px}
+.mb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:6px}
+.mb-card{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:6px 9px;font-size:12px}
+.mb-card .hd{display:flex;gap:7px;align-items:center;margin-bottom:3px;flex-wrap:wrap}
+.mb-tag{font-family:var(--mono);font-weight:700;font-size:11px;color:#cbd5e1;background:#202838;border-radius:3px;padding:1px 6px}
+.mb-why{color:var(--dim);font-style:italic}
+.mb-head{font-weight:700;font-size:12.5px}
+.mb-src{font-size:11px;color:var(--dim);margin-top:3px}.mb-src a{margin-right:9px}
+details.mb-more{margin-top:8px;border:1px solid var(--line);border-radius:4px;background:#10151d}
+details.mb-more>summary{cursor:pointer;padding:5px 10px;font-weight:700;font-size:11.5px;letter-spacing:.05em;color:#b8c2d0}
+details.mb-more>div{padding:6px 10px 10px}
+.mb-fixed{margin-top:8px;border:1px solid var(--line);border-radius:4px;background:#10151d}
+.mb-fixed>.mb-fixed-h{padding:5px 10px;font-weight:700;font-size:11.5px;letter-spacing:.05em;color:#b8c2d0}
+.mb-fixed>div:last-child{padding:6px 10px 10px}
+.mb-cal{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px}
+.mb-cal .day{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:5px 8px}
+.mb-ev{font-size:11.5px;padding:2px 0;border-top:1px solid #1d2430}
+.mb-ev .t{font-family:var(--mono);color:var(--dim);margin-right:6px}
+.mb-calcard .mb-ev{display:grid;grid-template-columns:72px minmax(0,1fr) minmax(0,1fr) 100px;gap:10px;align-items:start;padding:3px 0}
+.mb-calcard .mb-ev.d{display:block}
+.mb-calcard .mb-ev .t{margin:0;white-space:nowrap}
+.mb-calcard .mb-evh{font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em;font-weight:700;border-top:0;padding-bottom:2px}
+.mb-ev .res{font-weight:400;color:#c3ccd9}
+.mb-ev .rt{text-align:right}
+.mb-evdue{font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:.04em}
+.mb-ev.key{color:#fff;font-weight:600}.mb-ev.key::before{content:"★ ";color:var(--yellow)}.mb-calcard .mb-ev.key::before{content:none}.mb-calcard .mb-ev.key .t::before{content:"★ ";color:var(--yellow)}
+@media (min-width:820px){.mb-calcard{grid-column:span 2}}
+ul.mb-pts{margin:3px 0 0 16px;padding:0} ul.mb-pts li{margin:1px 0}
+/* toast */
+#toasts{position:fixed;right:12px;bottom:12px;display:flex;flex-direction:column;gap:6px;z-index:100;max-width:420px}
+.toast{background:#1c2330;border:1px solid var(--line);border-left:4px solid var(--yellow);padding:8px 10px;border-radius:4px;box-shadow:0 4px 18px rgba(0,0,0,.4)}
+#evpop{position:fixed;inset:0;z-index:200;display:none;place-items:center;background:rgba(5,8,12,.55)}
+#evpop.on{display:grid}
+#evpop .box{position:relative;background:#141b26;border:1px solid #35507a;border-top:4px solid var(--yellow);border-radius:8px;padding:18px 22px;min-width:340px;max-width:560px;box-shadow:0 12px 48px rgba(0,0,0,.6)}
+#evpop .box.key{border-top-color:var(--red)}
+#evpop .when{color:var(--dim);font-size:12px;letter-spacing:.06em;font-weight:700}
+#evpop .cd{font:800 44px/1.1 var(--mono);color:#fff;margin:4px 0 10px}
+#evpop .cd.now{color:var(--yellow)}
+#evpop .ev{font-size:16px;padding:5px 0;border-top:1px solid var(--line)}
+#evpop .ev.key{font-weight:700;color:#fff}
+#evpop button{margin-top:14px;padding:6px 18px;font-size:14px}
+#evpop .x{position:absolute;top:6px;right:8px;margin:0;padding:0;width:32px;height:32px;font-size:26px;line-height:1;background:none;border:0;color:#c3ccd9;cursor:pointer}
+#evpop .x:hover{color:#fff}
+.toast.err{border-left-color:var(--red)} .toast.up{border-left-color:var(--green)} .toast.dn{border-left-color:var(--red)}
+</style>
+</head>
+<body>
+<header>
+  <h1>NDX BREADTH + MEGA-CAP + MACRO MA MONITOR</h1>
+  <span id="credit" title="Date of the latest dashboard update">Made by Dinglebarrybonds · updated <span id="updated">Dec 19, 2026</span></span>
+  <span id="srcBadge" class="badge loading">LOADING</span>
+  <span id="asof"></span>
+  <span id="progress"></span>
+  <span class="spacer"></span>
+  <label title="Pop up in the middle of the screen 1 minute before each event in today's economic calendar"><input type="checkbox" id="evAlerts"> event pop-ups</label>
+  <label title="Show a pop-up for every new intraday alert"><input type="checkbox" id="popAlerts"> pop up alerts</label>
+  <select id="sourceSel" title="Where the price data comes from">
+    <option value="webull">Source: Webull (real-time, needs webull-proxy)</option>
+    <option value="yahoo">Source: Yahoo, all delayed (no login, any computer)</option>
+  </select>
+  <button id="refreshBtn" title="Reload all data now">Refresh</button>
+  <a href="morning-brief-dashboard.html" target="_blank" title="Open the morning brief full-screen in a new tab" style="border:1px solid var(--line);border-radius:3px;padding:3px 8px">Full brief ↗</a>
+  <div id="mstrip" class="mstrip"><span class="d">VIX · 10Y · DXY loading…</span></div>
+</header>
+<div id="sectionsBar"><span class="lbl">SECTIONS</span></div>
+<main id="main"></main>
+<div id="evpop" role="alertdialog" aria-modal="true" aria-labelledby="evpopWhen"><div class="box"><button type="button" id="evpopX" class="x" title="Close" aria-label="Close">×</button><div class="when" id="evpopWhen"></div><div class="cd" id="evpopCd"></div><div id="evpopList"></div><button type="button" id="evpopOk">Dismiss (Esc)</button></div></div>
+<div id="toasts"></div>
+
+<script>
+/* =====================================================================
+   CONFIG - change these to tune the dashboard
+   ===================================================================== */
+const CONFIG = {
+  BARS: 300,                 // daily bars to load per symbol (200-day MA needs at least 200)
+  HISTORY_DAYS: 90,          // trading days shown in the breadth-history chart
+  TOP_N: 20,                 // how many of the biggest index weights to show in the mega-cap table
+  FETCH_CONCURRENCY: 6,      // how many requests to send to the proxy at once
+  DAILY_REFRESH_MIN: 15,     // reload daily data every N minutes
+  MACRO_STRIP_SEC: 60,       // VIX / 10-year yield / DXY strip under the header (always from the Yahoo proxy, delayed)
+  LIVE_QUOTES_SEC: 30,       // Webull only: live prices (incl. pre-market / after-hours) for breadth, leaders/laggards, heat map
+
+  YAHOO_PROXY: 'http://localhost:3002/api',   // the local Yahoo proxy (yahoo-proxy/start-yahoo.bat)
+  WEBULL_PROXY: 'http://localhost:3001/api',  // the local Webull proxy (webull-proxy/start-webull.bat)
+
+  // Intraday
+  INTRA_TF_MIN: 2,           // candle size in minutes
+  INTRA_BARS: 400,           // candles loaded (enough for a 200 SMA across the chart)
+  INTRA_CHART_BARS: 120,     // candles drawn on each chart
+  INTRA_TOP_N: 20,           // top stocks by weight that get an intraday chart
+  INTRA_REFRESH_BY_SOURCE: {webull: 20, yahoo: 60, mock: 60},   // seconds between intraday refreshes
+  VWAP_BAND_PCT: 0.1,        // price must be this % beyond VWAP to count as a cross
+  LEVEL_BAND_PCT: 0.1,       // price must be this % beyond a key level to count as a cross
+
+  // Levels (support / resistance)
+  LEVELS_BARS: 250,
+  LEVELS_REFRESH_SEC: 300,
+  LEVELS_PIVOT_K: 4,         // candles on each side for a swing high/low
+  LEVELS_PER_SIDE: 4,        // strongest levels kept above and below price
+  LEVELS_CHART_H: 400,
+  LEVELS_ETFS: ['SPY','QQQ','IWM','DIA','$VIX'],   // shown first in Levels; VIX comes from Yahoo (delayed)
+  LEVELS_STOCKS: ['NVDA','AAPL','MSFT','GOOGL','AMZN','META','AVGO','TSLA','AMD','MU','ASML','NFLX'],
+
+  // Morning brief (written by the scheduled cloud tasks, read from GitHub)
+  BRIEF_URL: 'https://raw.githubusercontent.com/dinglebarrybonds/morning-brief/main/morning-brief.js',
+  BRIEF_REFRESH_MIN: 10,     // check GitHub for a newer brief every N minutes
+};
+
+/* =====================================================================
+   DATA: Nasdaq-100 members [symbol, index weight %, rough price]
+   Weights from whichindex.com as of 2026-12-02. Alphabet counted once (GOOGL).
+   The index rebalances after the close on Fri Dec 18, 2026: refresh this list after that.
+   ===================================================================== */
+const UNIVERSE = [
+ ['AAPL',8.81,338.65],['NVDA',6.27,127.53],['MSFT',6.17,439.91],['GOOGL',5.71,268.85],['AMZN',4.76,252.39],
+ ['TSLA',3.71,349.17],['MU',3.67,756.75],['AMD',3.29,420.28],['META',3.21,687.34],['WMT',2.98,124.17],
+ ['SPCX',2.79,144.76],['AVGO',2.63,350.80],['COST',2.25,1048.88],['CSCO',1.82,117.58],['PLTR',1.82,179.83],
+ ['PANW',1.55,439.82],['INTC',1.47,54.65],['AMAT',1.24,309.87],['TXN',1.22,275.85],['NFLX',1.21,61.89],
+ ['AMGN',1.19,472.32],['LRCX',1.17,182.15],['LIN',1.15,504.56],['CRWD',1.13,231.40],['GILD',1.02,166.23],
+ ['PEP',0.92,133.97],['KLAC',0.90,142.10],['TMUS',0.85,158.27],['QCOM',0.84,155.65],['ADI',0.80,338.61],
+ ['SHOP',0.78,161.28],['ISRG',0.71,402.67],['VRTX',0.62,521.38],['MRVL',0.60,148.86],['STX',0.60,509.54],
+ ['APP',0.59,448.53],['ADP',0.59,311.30],['SBUX',0.59,102.76],['ASML',0.58,1313.11],['WDC',0.55,303.89],
+ ['BKNG',0.53,155.47],['MAR',0.52,417.82],['FTNT',0.50,173.11],['SNDK',0.50,85.59],['MRNA',0.46,235.11],
+ ['REGN',0.46,1041.10],['CSX',0.45,48.37],['CTAS',0.43,223.09],['CMCSA',0.43,26.38],['ADBE',0.42,207.89],
+ ['CDNS',0.40,300.29],['CEG',0.40,225.93],['MDLZ',0.40,64.59],['MNST',0.39,42.74],['SNPS',0.39,435.00],
+ ['MELI',0.37,1456.27],['ORLY',0.36,90.59],['ABNB',0.35,189.61],['ARM',0.35,156.95],['INTU',0.35,277.49],
+ ['HON',0.34,227.76],['AEP',0.33,121.17],['ROST',0.33,190.33],['DASH',0.32,172.37],['NXPI',0.31,252.00],
+ ['MPWR',0.30,1361.21],['FAST',0.29,52.41],['PDD',0.28,91.52],['DDOG',0.27,165.35],['PCAR',0.27,107.06],
+ ['IDXX',0.26,710.58],['HONA',0.25,162.01],['ADSK',0.24,229.44],['CCEP',0.24,117.30],['FANG',0.24,170.04],
+ ['PYPL',0.24,55.49],['XEL',0.24,75.51],['LITE',0.23,574.78],['BKR',0.22,46.39],['EXC',0.22,43.60],
+ ['KDP',0.22,32.94],['ROP',0.22,467.47],['FER',0.21,60.77],['TTWO',0.21,231.96],['PAYX',0.19,110.62],
+ ['TRI',0.19,105.00],['ALAB',0.18,187.07],['GEHC',0.18,78.41],['ODFL',0.17,169.13],['TER',0.17,225.77],
+ ['MCHP',0.16,59.50],['WDAY',0.16,163.99],['DXCM',0.15,77.64],['RKLB',0.15,55.84],['AXON',0.14,394.08],
+ ['CPRT',0.14,32.02],['MSTR',0.14,60.16],['NBIS',0.11,84.29],['ALNY',0.10,170.96],['CRWV',0.10,40.75],
+];
+const NAMES = {
+  SPY: 'SPDR S&P 500 ETF', QQQ: 'Invesco QQQ (Nasdaq-100)', IWM: 'iShares Russell 2000 ETF', DIA: 'SPDR Dow Jones ETF',
+ AAPL:'Apple',NVDA:'Nvidia',MSFT:'Microsoft',GOOGL:'Alphabet',AMZN:'Amazon',TSLA:'Tesla',MU:'Micron Technology',AMD:'Advanced Micro Devices',
+ META:'Meta Platforms',WMT:'Walmart',SPCX:'SpaceX',AVGO:'Broadcom',COST:'Costco',CSCO:'Cisco',PLTR:'Palantir',PANW:'Palo Alto Networks',
+ INTC:'Intel',AMAT:'Applied Materials',TXN:'Texas Instruments',NFLX:'Netflix',AMGN:'Amgen',LRCX:'Lam Research',LIN:'Linde',CRWD:'CrowdStrike',
+ GILD:'Gilead Sciences',PEP:'PepsiCo',KLAC:'KLA',TMUS:'T-Mobile US',QCOM:'Qualcomm',ADI:'Analog Devices',SHOP:'Shopify',ISRG:'Intuitive Surgical',
+ VRTX:'Vertex Pharmaceuticals',MRVL:'Marvell Technology',STX:'Seagate Technology',APP:'AppLovin',ADP:'Automatic Data Processing',SBUX:'Starbucks',
+ ASML:'ASML Holding',WDC:'Western Digital',BKNG:'Booking Holdings',MAR:'Marriott International',FTNT:'Fortinet',SNDK:'Sandisk',MRNA:'Moderna',
+ REGN:'Regeneron',CSX:'CSX',CTAS:'Cintas',CMCSA:'Comcast',ADBE:'Adobe',CDNS:'Cadence Design Systems',CEG:'Constellation Energy',
+ MDLZ:'Mondelez',MNST:'Monster Beverage',SNPS:'Synopsys',MELI:'MercadoLibre',ORLY:"O'Reilly Automotive",ABNB:'Airbnb',ARM:'Arm Holdings',
+ INTU:'Intuit',HON:'Honeywell',AEP:'American Electric Power',ROST:'Ross Stores',DASH:'DoorDash',NXPI:'NXP Semiconductors',
+ MPWR:'Monolithic Power Systems',FAST:'Fastenal',PDD:'PDD Holdings',DDOG:'Datadog',PCAR:'Paccar',IDXX:'IDEXX Laboratories',
+ HONA:'Honeywell Aerospace',ADSK:'Autodesk',CCEP:'Coca-Cola Europacific Partners',FANG:'Diamondback Energy',PYPL:'PayPal',XEL:'Xcel Energy',
+ LITE:'Lumentum',BKR:'Baker Hughes',EXC:'Exelon',KDP:'Keurig Dr Pepper',ROP:'Roper Technologies',FER:'Ferrovial',TTWO:'Take-Two Interactive',
+ PAYX:'Paychex',TRI:'Thomson Reuters',ALAB:'Astera Labs',GEHC:'GE HealthCare',ODFL:'Old Dominion Freight Line',TER:'Teradyne',
+ MCHP:'Microchip Technology',WDAY:'Workday',DXCM:'Dexcom',RKLB:'Rocket Lab',AXON:'Axon Enterprise',CPRT:'Copart',MSTR:'Strategy (MicroStrategy)',
+ NBIS:'Nebius Group',ALNY:'Alnylam Pharmaceuticals',CRWV:'CoreWeave',
+};
+
+/* Futures. inverse:true means a rising price is bad for stocks (colors flipped). */
+const MACRO = [
+  {group:'index', label:'NQ',  name:'Nasdaq-100 E-mini',  symbol:'/NQ',  dp:2, inverse:false, rough:26376},
+  {group:'index', label:'ES',  name:'S&P 500 E-mini',     symbol:'/ES',  dp:2, inverse:false, rough:6900},
+  {group:'index', label:'RTY', name:'Russell 2000 E-mini',symbol:'/RTY', dp:1, inverse:false, rough:2500},
+  {group:'index', label:'YM',  name:'Dow E-mini',         symbol:'/YM',  dp:0, inverse:false, rough:48000},
+  {group:'macro', label:'CL',  name:'Crude oil (WTI)',    symbol:'/CL',  dp:2, inverse:false, rough:62},
+  {group:'macro', label:'GC',  name:'Gold',               symbol:'/GC',  dp:1, inverse:false, rough:4300},
+  {group:'macro', label:'ZN',  name:'10-year T-note',     symbol:'/ZN',  dp:3, inverse:false, rough:112},
+  {group:'macro', label:'DX',  name:'US dollar index',    symbol:'/DX',  dp:2, inverse:false, rough:99},
+  {group:'macro', label:'VIX', name:'CBOE volatility index', symbol:'$VIX', dp:2, inverse:true, rough:17},
+];
+const INDEX_FUT = MACRO.filter(m => m.group === 'index').map(m => m.symbol);
+
+/* =====================================================================
+   ECONOMY + EARNINGS snapshots (updated by hand / by Claude)
+   ===================================================================== */
+// kind: 'infl'   higher than forecast = HOT (red), lower = COOL (green)
+//       'growth' higher than forecast = BEAT (green), lower = MISS (red)
+//       'lower'  lower is better (unemployment, jobless claims): lower = BEAT, higher = MISS
+// Within 0.05 of the forecast = IN LINE. A forecast of '—' means no reliable consensus was found.
+const ECON_EMBEDDED = {
+  asof: 'Mon Dec 14, 2026 (pre-market)',
+  takeaways: [
+    'The Fed raised rates by 0.25 point to 4.00%–4.25% on Dec 9 in a 12–0 vote, and its projections point to two more hikes in 2027.',
+    'Inflation is still running hot: November CPI was 3.7% year over year as expected (core 2.9%), October core PCE was 3.3% (above the 3.2% forecast), and producer prices are up 6.5% over the year with energy up 37%.',
+    'Hiring stalled: November payrolls fell by 6,000 against roughly 82,000 expected, and Sept/Oct were revised down 78,000, yet unemployment dipped to 4.0% as the labor force shrank and weekly jobless claims stay very low.',
+    'Activity is still strong: Q3 GDP was revised up to 4.3%, ISM services hit a nine-month high of 55.8, and manufacturing has expanded for 11 straight months.',
+    'Consumers: October retail sales rose 0.2% as expected (slightly negative after inflation), December sentiment jumped to a 10-month high of 55.7; this week brings PPI on Tuesday and November retail sales on Wednesday.',
+  ],
+  items: [
+    {name: 'CPI m/m',                 period: 'Nov', actual: '-0.1%', forecast: '-0.1%', previous: '0.4%',  kind: 'infl'},
+    {name: 'CPI y/y',                 period: 'Nov', actual: '3.7%',  forecast: '3.7%',  previous: '—',     kind: 'infl'},
+    {name: 'Core CPI m/m',            period: 'Nov', actual: '0.2%',  forecast: '0.2%',  previous: '0.3%',  kind: 'infl'},
+    {name: 'Core CPI y/y',            period: 'Nov', actual: '2.9%',  forecast: '2.9%',  previous: '—',     kind: 'infl'},
+    {name: 'PPI final demand m/m',    period: 'Oct', actual: '0.3%',  forecast: '0.4%',  previous: '1.4%',  kind: 'infl'},
+    {name: 'PCE price index y/y',     period: 'Oct', actual: '3.8%',  forecast: '3.8%',  previous: '—',     kind: 'infl'},
+    {name: 'Core PCE y/y',            period: 'Oct', actual: '3.3%',  forecast: '3.2%',  previous: '—',     kind: 'infl'},
+    {name: 'Nonfarm payrolls',        period: 'Nov', actual: '-6K',   forecast: '82K',   previous: '—',     kind: 'growth'},
+    {name: 'Unemployment rate',       period: 'Nov', actual: '4.0%',  forecast: '4.2%',  previous: '4.1%',  kind: 'lower'},
+    {name: 'Initial jobless claims',  period: 'wk Dec 5', actual: '193K', forecast: '191K', previous: '181K', kind: 'lower'},
+    {name: 'Retail sales m/m',        period: 'Oct', actual: '0.2%',  forecast: '0.2%',  previous: '—',     kind: 'growth'},
+    {name: 'ISM manufacturing PMI',   period: 'Nov', actual: '55.4',  forecast: '—',     previous: '55.5',  kind: 'growth'},
+    {name: 'ISM services PMI',        period: 'Nov', actual: '55.8',  forecast: '54.5',  previous: '54.5',  kind: 'growth'},
+    {name: 'UMich consumer sentiment (prelim)', period: 'Dec', actual: '55.7', forecast: '53.0', previous: '51.5', kind: 'growth'},
+    {name: 'GDP q/q annualized (2nd est.)', period: 'Q3', actual: '4.3%', forecast: '3.5%', previous: '3.4%', kind: 'growth'},
+  ],
+  upcoming: [
+    {date: 'Mon Dec 14', time: '8:30 AM',  name: 'Empire State manufacturing survey', forecast: ''},
+    {date: 'Tue Dec 15', time: '8:30 AM',  name: 'PPI (Nov)', forecast: ''},
+    {date: 'Tue Dec 15', time: '—',        name: 'Fed Vice Chair for Supervision Bowman testifies to Senate Banking', forecast: ''},
+    {date: 'Wed Dec 16', time: '8:30 AM',  name: 'Retail sales (Nov) m/m', forecast: '0.0%'},
+    {date: 'Thu Dec 17', time: '8:30 AM',  name: 'Initial jobless claims', forecast: '195K'},
+    {date: 'Thu Dec 17', time: '8:30 AM',  name: 'Philadelphia Fed manufacturing; housing starts (Nov)', forecast: ''},
+    {date: 'Thu Dec 17', time: '—',        name: 'ECB and Bank of England rate decisions', forecast: ''},
+    {date: 'Fri Dec 18', time: '10:00 AM', name: 'UMich consumer sentiment (Dec final)', forecast: '55.7 prelim'},
+    {date: 'Fri Dec 18', time: 'all day',  name: 'Quarterly options + futures expiration; Bank of Japan decision; Nasdaq-100 rebalance after close', forecast: ''},
+    {date: 'Wed Dec 23', time: '8:30 AM',  name: 'PCE inflation (Nov) and Q3 GDP third estimate', forecast: ''},
+  ],
+  sources: [
+    'https://federalreserve.gov/newsevents/pressreleases/monetary20261209a.htm',
+    'https://www.morningstar.com/economy/november-cpi-report-shows-inflation-37-annual-rate',
+    'https://www.babypips.com/news/headline-us-cpi-november-2026-fell-0-1-percent-core-rises',
+    'https://www.bls.gov/news.release/empsit.nr0.htm',
+    'https://www.bls.gov/news.release/ppi.nr0.htm',
+    'https://www.cnbc.com/2026/11/25/pce-inflation-report-october-2026.html',
+    'https://www.benzinga.com/markets/economic-data/26/11/63619838/pce-inflation-october-gdp-second-estimate',
+    'https://stockanalysis.com/news/jobless-claims-december-10-2026/',
+    'https://www.riotimesonline.com/united-states-retail-sales-ex-gas-autos-october-2026',
+    'https://www.ismworld.org/supply-management-news-and-reports/reports/ism-pmi-reports/pmi/november/',
+    'https://www.advisorperspectives.com/dshort/updates/2026/12/03/ism-services-pmi-november-2026',
+    'https://www.advisorperspectives.com/dshort/updates/2026/12/04/consumer-sentiment-university-michigan-december-2026-preliminary-report',
+    'https://www.admisi.com/macroeconomics-the-week-ahead-14-18-december-2026/',
+    'https://tradingeconomics.com/united-states/calendar',
+  ],
+};
+const EARNINGS = {
+  asof: 'Mon Dec 14, 2026',
+  items: [
+    {sym: 'AVGO', name: 'Broadcom', date: 'Wed Dec 9 · after close', eps: '$3.91', epsEst: '$3.83', rev: '$35.4B', revEst: '$34.9B',
+     guide: 'Raised (Q1 rev ~$38.7B)', move: '+2.0% next day',
+     note: 'Revenue up 97% y/y; AI chip revenue $22.3B (+245%). Guided Q1 AI revenue to $26.0B. Dividend raised 11%.'},
+    {sym: 'ADBE', name: 'Adobe', date: 'Wed Dec 9 · after close', eps: '$6.38', epsEst: '$6.33', rev: '$6.87B', revEst: '$6.83B',
+     guide: 'Below consensus', move: '-2.0% next day',
+     note: 'Record quarter, but FY27 revenue guide of $27.9–28.1B is under the ~$29.0B estimate, and ARR growth of 9.5% missed its 10.2% target.'},
+    {sym: 'COST', name: 'Costco', date: 'Thu Dec 10 · after close', eps: '$5.66', epsEst: '$4.92', rev: '$75.77B', revEst: '$75.04B',
+     guide: 'No formal guidance', move: '-1.6% next day',
+     note: 'EPS includes about $0.73 of one-time tax benefits and tariff refunds; excluding those (~$4.93) it was roughly in line. Revenue up 12.6%.'},
+  ],
+  upcoming: 'This week: Oracle (Mon Dec 14, after close) and Micron.',
+};
+
+/* =====================================================================
+   Helpers
+   ===================================================================== */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fin = n => n != null && isFinite(n);
+function fmt(n, d = 2) { return fin(n) ? n.toLocaleString('en-US', {minimumFractionDigits: d, maximumFractionDigits: d}) : '—'; }
+function fpx(n) { if (!fin(n)) return '—'; const a = Math.abs(n); return fmt(n, a >= 1000 ? 1 : a >= 10 ? 2 : 3); }
+function pct(n, d = 2) { return fin(n) ? (n >= 0 ? '+' : '') + n.toFixed(d) + '%' : '—'; }
+function cls(n, inv) { if (!fin(n) || n === 0) return 'd'; return (n > 0) !== !!inv ? 'g' : 'r'; }
+const WEIGHT = Object.fromEntries(UNIVERSE.map(u => [u[0], u[1]]));
+const STOCKS = UNIVERSE.map(u => u[0]);
+const TOP = [...UNIVERSE].sort((a, b) => b[1] - a[1]);
+function nameOf(sym) { const m = MACRO.find(x => x.symbol === sym); return m ? m.name : (NAMES[sym] || sym); }
+function labelOf(sym) { const m = MACRO.find(x => x.symbol === sym); return m ? m.label : sym; }
+function dpOf(sym) { const m = MACRO.find(x => x.symbol === sym); return m ? m.dp : null; }
+function fmtSym(sym, n) { const d = dpOf(sym); return d == null ? fpx(n) : fmt(n, d); }
+function etDate(d = new Date()) { return new Intl.DateTimeFormat('en-CA', {timeZone: 'America/New_York'}).format(d); }
+function etTime(ms, sec) { return new Date(ms).toLocaleTimeString('en-US', {timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit', ...(sec ? {second: '2-digit'} : {})}); }
+function ago(ms) { const m = Math.round((Date.now() - ms) / 60000); if (m < 1) return 'just now'; if (m < 60) return m + 'm ago'; const h = Math.floor(m / 60); if (h < 24) return h + 'h ago'; return Math.floor(h / 24) + 'd ago'; }
+function store(k, v) { try { localStorage.setItem('ndx.' + k, JSON.stringify(v)); } catch (e) {} }
+function load(k, d) { try { const v = localStorage.getItem('ndx.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
+
+function smaLast(a, n, end = a.length) { if (end < n) return null; let s = 0; for (let i = end - n; i < end; i++) s += a[i]; return s / n; }
+function smaSeries(a, n) { const out = new Array(a.length).fill(null); let s = 0; for (let i = 0; i < a.length; i++) { s += a[i]; if (i >= n) s -= a[i - n]; if (i >= n - 1) out[i] = s / n; } return out; }
+
+function toast(msg, kind = '', ms = 7000) {
+  const el = document.createElement('div'); el.className = 'toast ' + kind; el.textContent = msg;
+  $('#toasts').appendChild(el); setTimeout(() => el.remove(), ms);
+  while ($('#toasts').children.length > 6) $('#toasts').firstChild.remove();
+}
+async function fetchJSON(url, ms = 45000) {
+  const ac = new AbortController(); const t = setTimeout(() => ac.abort(), ms);
+  try { const r = await fetch(url, {signal: ac.signal, cache: 'no-store'}); const j = await r.json(); if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status)); return j; }
+  finally { clearTimeout(t); }
+}
+async function pool(items, n, fn) { let i = 0; const run = async () => { while (i < items.length) { const k = i++; await fn(items[k], k); } }; await Promise.all(Array.from({length: Math.min(n, items.length)}, run)); }
+const proxyBase = src => src === 'webull' ? CONFIG.WEBULL_PROXY : CONFIG.YAHOO_PROXY;
+const api = path => proxyBase(S.source === 'mock' ? 'yahoo' : S.source) + path;
+const enc = s => encodeURIComponent(s);
+
+/* =====================================================================
+   State
+   ===================================================================== */
+const S = {
+  dailyBase: {}, dailyLastT: {}, live: null,
+  pref: load('source', 'yahoo'), source: load('source', 'yahoo'), daily: {}, dailyT: null,
+  intra: {}, alertState: {}, alerts: [],
+  candles: {}, autoLevels: {}, levelsTF: load('levelsTF', {}), userLevels: load('userLevels', {}), levelState: {},
+};
+
+/* =====================================================================
+   Mock data (works with no internet)
+   ===================================================================== */
+let seed = 12345;
+const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+const gauss = () => { let u = 0, v = 0; while (!u) u = rnd(); while (!v) v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+function mockDaily() {
+  seed = 4242; const n = CONFIG.BARS; const mkt = [];
+  for (let i = 0; i < n; i++) mkt.push(0.0004 + 0.011 * gauss());
+  const out = {};
+  const walk = (last, beta, vol) => { const r = []; for (let i = 0; i < n; i++) r.push(beta * mkt[i] + vol * gauss()); const c = new Array(n); c[n - 1] = last; for (let i = n - 2; i >= 0; i--) c[i] = c[i + 1] / (1 + r[i + 1]); return c; };
+  for (const [s, w, p] of UNIVERSE) out[s] = walk(p, 0.7 + rnd() * 0.8, 0.012 + rnd() * 0.012);
+  for (const m of MACRO) {
+    const beta = m.group === 'index' ? (m.label === 'RTY' ? 1.2 : 1) : m.label === 'VIX' ? -6 : (rnd() - 0.5) * 0.4;
+    out[m.symbol] = walk(m.rough, beta, m.group === 'index' ? 0.003 : m.label === 'VIX' ? 0.04 : 0.009);
+  }
+  return out;
+}
+function mockIntraday(sym) {
+  const d = S.daily[sym]; const base = d ? d[d.length - 1] : 100; seed = [...sym].reduce((a, c) => a + c.charCodeAt(0), 0) * 97 + Math.floor(Date.now() / 60000);
+  const n = CONFIG.INTRA_BARS; const c = [base]; for (let i = 1; i < n; i++) c.push(c[i - 1] * (1 + 0.0009 * gauss()));
+  const k = c.slice(-195), last = c[n - 1];
+  return {closes: c, lastT: Date.now(), levels: {pdh: Math.max(...c.slice(0, 200)), pdl: Math.min(...c.slice(0, 200)), pdc: c[199],
+    onh: Math.max(...c.slice(200, 205)), onl: Math.min(...c.slice(200, 205)), orh: Math.max(...k.slice(0, 15)), orl: Math.min(...k.slice(0, 15)), vwap: k.reduce((a, b) => a + b, 0) / k.length}};
+}
+function mockCandles(sym) {
+  const d = S.daily[sym]; let p = d ? d[d.length - 260] || d[0] : 100; seed = sym.length * 1013 + 7; const out = []; const t0 = Date.now() - 250 * 3600e3;
+  for (let i = 0; i < CONFIG.LEVELS_BARS; i++) { const o = p, c = o * (1 + 0.006 * gauss()); out.push({t: t0 + i * 3600e3, o, c, h: Math.max(o, c) * (1 + Math.abs(0.003 * gauss())), l: Math.min(o, c) * (1 - Math.abs(0.003 * gauss())), v: 0}); p = c; }
+  return out;
+}
+
+/* =====================================================================
+   Sections
+   ===================================================================== */
+const SECTIONS = [
+  {id: 'brief',    title: 'MORNING BRIEF'},
+  {id: 'econ',     title: 'ECONOMY'},
+  {id: 'earnings', title: 'EARNINGS'},
+  {id: 'breadth',  title: 'BREADTH'},
+  {id: 'heat',     title: 'NASDAQ-100 LEADERS AND LAGGARDS'},
+  {id: 'intraday', title: 'INTRADAY · 2-MINUTE CANDLES · 50 / 200 SMA'},
+  {id: 'levels',   title: 'LEVELS · 250 CANDLES · 1M 5M 15M 30M 1H 4H D · SUPPORT / RESISTANCE'},
+  {id: 'alerts',   title: 'INTRADAY ALERTS'},
+];
+const SHORT = {brief:'Morning brief', breadth:'Breadth',
+  heat:'Leaders/laggards', intraday:'Charts', alerts:'Alerts', levels:'Levels', econ:'Economy', earnings:'Earnings'};
+let visible = load('sections', null);
+if (!Array.isArray(visible)) visible = SECTIONS.map(s => s.id);
+visible = visible.filter(id => SECTIONS.some(s => s.id === id));
+{ // sections added in later versions start out visible (the morning brief goes to the top)
+  let known = load('knownSections', null);
+  if (!Array.isArray(known)) known = SECTIONS.map(s => s.id).filter(id => id !== 'brief');   // saved before the brief existed
+  for (const s of SECTIONS) if (!known.includes(s.id) && !visible.includes(s.id)) s.id === 'brief' ? visible.unshift(s.id) : visible.push(s.id);
+  store('knownSections', SECTIONS.map(s => s.id)); store('sections', visible);
+}
+const LINKED = {intraday: ['intraday', 'levels']};   // one button shows/hides both panels
+visible = visible.filter(id => id !== 'levels'); if (visible.includes('intraday')) visible.push('levels');
+const isOn = id => visible.includes(id);
+
+function buildSections() {
+  const bar = $('#sectionsBar'), main = $('#main');
+  for (const s of SECTIONS) {
+    if (s.id !== 'levels') {
+    const b = document.createElement('button'); b.textContent = SHORT[s.id]; b.dataset.id = s.id; b.title = 'Show or hide: ' + s.title;
+    b.onclick = () => toggleSection(s.id); bar.appendChild(b);
+    }
+    const p = document.createElement('section'); p.className = s.id === 'levels' ? 'panel joined' : 'panel'; p.id = 'sec-' + s.id;
+    p.innerHTML = `<div class="ph"><h2>${esc(s.title)}</h2><span class="ext"></span><span class="st"></span></div><div class="pb"></div>`;
+    main.appendChild(p);
+  }
+  for (const [txt, ids] of [['all', () => SECTIONS.map(s => s.id)], ['none', () => []]]) {
+    const b = document.createElement('button'); b.textContent = txt; b.className = 'allnone'; b.title = txt === 'all' ? 'Show every section' : 'Hide every section';
+    b.onclick = () => { const was = new Set(visible); visible = ids(); store('sections', visible); applySections(); visible.filter(id => !was.has(id)).forEach(id => { renderSection(id); if (id === 'levels') loadLevels(); }); };
+    bar.appendChild(b);
+  }
+  applySections();
+}
+function applySections() {
+  const main = $('#main');
+  for (const s of SECTIONS) { $('#sec-' + s.id).style.display = isOn(s.id) ? '' : 'none'; }
+  for (const s of SECTIONS) if (isOn(s.id)) main.appendChild($('#sec-' + s.id));   // page order always follows SECTIONS
+  document.querySelectorAll('#sectionsBar button[data-id]').forEach(b => b.classList.toggle('on', isOn(b.dataset.id)));
+}
+function toggleSection(id) {
+  const ids = LINKED[id] || [id], on = !isOn(id);
+  visible = visible.filter(x => !ids.includes(x)); if (on) visible.push(...ids);
+  store('sections', visible); applySections();
+  if (on) for (const x of ids) { renderSection(x); if (x === 'levels') loadLevels(); }
+}
+const body = id => $('#sec-' + id + ' .pb');
+const status = (id, txt) => { $('#sec-' + id + ' .st').textContent = txt; };
+const ext = (id, html) => { $('#sec-' + id + ' .ext').innerHTML = html; };
+
+function renderSection(id) {
+  try {
+    ({brief: renderBrief, breadth: renderBreadth,
+     
+      heat: renderHeat, intraday: renderIntraday,
+      alerts: renderAlerts, levels: renderLevels, econ: renderEcon, earnings: renderEarnings})[id]();
+  } catch (e) { console.error(id, e); body(id).innerHTML = `<div class="empty">Error drawing this section: ${esc(e.message)}</div>`; }
+}
+const renderDaily = () => ['breadth', 'heat'].forEach(renderSection);
+
+/* =====================================================================
+   Daily data
+   ===================================================================== */
+async function setBadge() {
+  const b = $('#srcBadge');
+  $('#sourceSel').value = S.source === 'mock' ? S.pref : S.source;
+  if (S.source === 'mock') { b.className = 'badge mock'; b.textContent = 'MOCK DATA'; b.title = 'No data proxy is running: these numbers are made up.'; return; }
+  if (S.source === 'yahoo') { b.className = 'badge live'; b.textContent = 'YAHOO · LIVE (DELAYED)'; b.title = 'Yahoo Finance data, about 10-15 minutes delayed.'; return; }
+  b.className = 'badge live'; b.textContent = 'WEBULL · REAL-TIME';
+  try {
+    const h = await fetchJSON(api('/health'), 4000), fb = Object.keys(h.fallback || {});
+    if (h.environment === 'sandbox') b.textContent = 'WEBULL SANDBOX · DELAYED';
+    if (fb.length) b.textContent += ` · ${fb.length} via Yahoo`;
+    b.title = (fb.length ? 'These symbols are coming from Yahoo (delayed) because Webull could not serve them: ' + fb.join(', ') + '. Details: http://localhost:3001/api/health. ' : 'All symbols from Webull. ') + 'DX and VIX always come from Yahoo.';
+  } catch (e) {}
+}
+const PROXY_HELP = {webull: 'Start the Webull proxy: double-click webull-proxy/start-webull.bat', yahoo: 'Start the Yahoo proxy: double-click yahoo-proxy/start-yahoo.bat'};
+async function proxyUpFor(src) { try { const j = await fetchJSON(proxyBase(src) + '/health', 4000); return !!j.ok; } catch (e) { return false; } }
+async function proxyUp() { return proxyUpFor(S.source === 'mock' ? 'yahoo' : S.source); }
+
+async function pickSource() {
+  const order = S.pref === 'webull' ? ['webull', 'yahoo'] : ['yahoo'];
+  for (const s of order) {
+    if (await proxyUpFor(s)) {
+      if (s !== S.pref && S.source !== s) toast(`${PROXY_HELP[S.pref]}. Using Yahoo (delayed) for now.`, 'err', 15000);
+      return s;
+    }
+  }
+  toast(PROXY_HELP[S.pref], 'err', 15000);
+  return 'mock';
+}
+
+async function loadDaily() {
+  S.source = await pickSource();
+  scheduleIntraday();
+  if (S.source === 'mock') {
+    S.daily = mockDaily(); S.dailyT = Date.now(); setBadge(); $('#progress').textContent = '';
+    $('#asof').textContent = 'as of ' + new Date().toLocaleTimeString() + ' (made-up numbers)';
+    renderDaily(); return;
+  }
+  const syms = [...MACRO.map(m => m.symbol), ...STOCKS];
+  const out = {}; let done = 0, failed = [], lastT = 0;
+  $('#srcBadge').className = 'badge loading'; $('#srcBadge').textContent = 'LOADING';
+  await pool(syms, CONFIG.FETCH_CONCURRENCY, async (s) => {
+    try { const j = await fetchJSON(api('/history/' + enc(s) + '?bars=' + CONFIG.BARS)); out[s] = j.closes; S.dailyLastT[s] = j.lastT; if (j.lastT > lastT && !s.startsWith('/') && !s.startsWith('$')) lastT = j.lastT; }
+    catch (e) { out[s] = null; failed.push(s); }
+    done++; $('#progress').textContent = `loading daily bars ${done}/${syms.length}…`;
+  });
+  $('#progress').textContent = '';
+  if (failed.length === syms.length) {
+    toast(`The ${S.source} proxy is running but returned no data. Check its window for errors. Showing mock data.`, 'err', 15000);
+    S.source = 'mock'; S.daily = mockDaily(); setBadge(); renderDaily(); return;
+  }
+  if (failed.length) toast('No data for: ' + failed.join(', '), '', 9000);
+  S.dailyBase = out; S.daily = {...out}; S.dailyT = Date.now(); applyLive(); setBadge();
+  $('#asof').textContent = 'as of ' + new Date().toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'}) + ' · last daily bar ' + (lastT ? new Date(lastT).toLocaleDateString('en-US', {month: 'short', day: 'numeric'}) : '?');
+  renderDaily();
+}
+
+function stats(sym) {
+  const c = S.daily[sym]; if (!c || c.length < 2) return null;
+  const last = c[c.length - 1], prev = c[c.length - 2];
+  const ma = n => smaLast(c, n), m20 = ma(20), m50 = ma(50), m200 = ma(200);
+  const d = m => fin(m) ? (last / m - 1) * 100 : null;
+  const above = [m20, m50, m200].map(m => fin(m) ? last > m : null);
+  let trend = 'MIXED'; if (above.every(a => a === true)) trend = 'UPTREND'; else if (above.every(a => a === false)) trend = 'DOWNTREND'; else if (above.some(a => a === null)) trend = '—';
+  const yr = c.slice(-252);
+  return {last, prev, chg: (last / prev - 1) * 100, m20, m50, m200, d20: d(m20), d50: d(m50), d200: d(m200), trend,
+    newHigh: last >= Math.max(...yr), newLow: last <= Math.min(...yr)};
+}
+
+/* ---------- breadth ---------- */
+function breadthNow() {
+  let n = 0, a20 = 0, a50 = 0, a200 = 0, adv = 0, dec = 0, nh = 0, nl = 0, n20 = 0, n50 = 0, n200 = 0;
+  for (const s of STOCKS) {
+    const st = stats(s); if (!st) continue; n++;
+    // a stock only counts toward an MA gauge once it has enough history for that MA (new listings like ANT)
+    if (fin(st.d20)) { n20++; if (st.d20 > 0) a20++; } if (fin(st.d50)) { n50++; if (st.d50 > 0) a50++; } if (fin(st.d200)) { n200++; if (st.d200 > 0) a200++; }
+    if (st.chg > 0) adv++; else if (st.chg < 0) dec++;
+    if (st.newHigh) nh++; if (st.newLow) nl++;
+  }
+  return {n, p20: n20 ? a20 / n20 * 100 : null, p50: n50 ? a50 / n50 * 100 : null, p200: n200 ? a200 / n200 * 100 : null, a20, a50, a200, n20, n50, n200, adv, dec, nh, nl};
+}
+function gauge(p, title, sub) {
+  const col = !fin(p) ? 'var(--grey)' : p > 60 ? 'var(--green)' : p >= 40 ? 'var(--yellow)' : 'var(--red)';
+  const a = Math.PI * (1 - (fin(p) ? p : 0) / 100), x = 60 + 48 * Math.cos(a), y = 58 - 48 * Math.sin(a);
+  return `<div class="card" title="${esc(title)}: share of Nasdaq-100 stocks whose last daily close is above that simple moving average. Green above 60%, yellow 40-60%, red below 40%.">
+    <div class="t">${esc(title)}</div>
+    <svg viewBox="0 0 120 66" width="150"><path d="M12 58 A48 48 0 0 1 108 58" fill="none" stroke="#263041" stroke-width="10"/>
+    ${fin(p) && p > 0 ? `<path d="M12 58 A48 48 0 0 1 ${x.toFixed(2)} ${y.toFixed(2)}" fill="none" stroke="${col}" stroke-width="10"/>` : ''}
+    <text x="60" y="56" text-anchor="middle" fill="${col}" font-size="20" font-weight="700" font-family="Consolas,monospace">${fin(p) ? p.toFixed(0) + '%' : '—'}</text></svg>
+    <div class="sub">${sub}</div></div>`;
+}
+function renderBreadth() {
+  const b = breadthNow();
+  if (!b.n) { body('breadth').innerHTML = '<div class="empty">No data.</div>'; return; }
+  const ad = b.adv + b.dec ? b.adv / (b.adv + b.dec) * 100 : null;
+  body('breadth').innerHTML = `<div class="cards">
+    ${gauge(b.p20, '% ABOVE 20-DAY MA', `${b.a20} of ${b.n20}`)}
+    ${gauge(b.p50, '% ABOVE 50-DAY MA', `${b.a50} of ${b.n50}`)}
+    ${gauge(b.p200, '% ABOVE 200-DAY MA', `${b.a200} of ${b.n200}`)}
+    <div class="card" title="Stocks up vs down on the last daily bar compared with the close before."><div class="t">ADVANCERS / DECLINERS (1D)</div>
+      <div class="big"><span class="g">${b.adv}</span> <span class="d">/</span> <span class="r">${b.dec}</span></div>
+      <div class="bar" style="margin:8px 10px"><div style="width:${fin(ad) ? ad : 0}%"></div></div><div class="sub">${fin(ad) ? ad.toFixed(0) + '% advancing' : ''}</div></div>
+    <div class="card" title="Stocks whose last close is the highest (or lowest) close of the last 52 weeks."><div class="t">NEW HIGHS / LOWS (52-WEEK)</div>
+      <div class="big"><span class="g">${b.nh}</span> <span class="d">/</span> <span class="r">${b.nl}</span></div><div class="sub">closing basis</div></div>
+  </div><div id="breadthHist" style="margin-top:12px"></div>
+  <div style="display:flex;align-items:baseline;gap:10px;margin:14px 0 6px"><b style="font-size:12px;letter-spacing:.05em">TOP 20 BY WEIGHT vs MOVING AVERAGES</b><span id="topSummary" class="hint"></span></div><div id="breadthTop"></div>`;
+  renderHistory();
+  renderMATable('top', TOP.slice(0, CONFIG.TOP_N).map(t => t[0]), true);
+  status('breadth', `${b.n} of ${STOCKS.length} names with data · chart: last ${CONFIG.HISTORY_DAYS} trading days, today's members`);
+}
+
+/* ---------- breadth history ---------- */
+function breadthSeries() {
+  const H = CONFIG.HISTORY_DAYS, res = {20: [], 50: [], 200: []};
+  const per = STOCKS.map(s => S.daily[s]).filter(c => c && c.length > 25);
+  for (let k = H - 1; k >= 0; k--) {        // k = bars back from the end
+    for (const n of [20, 50, 200]) {
+      let a = 0, t = 0;
+      for (const c of per) { const end = c.length - k; if (end < n) continue; const m = smaLast(c, n, end); t++; if (c[end - 1] > m) a++; }
+      res[n].push(t ? a / t * 100 : null);
+    }
+  }
+  return res;
+}
+function svgPath(vals, X, Y) { let d = '', pen = false; vals.forEach((v, i) => { if (!fin(v)) { pen = false; return; } d += (pen ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1); pen = true; }); return d; }
+function renderHistory() {
+  const r = breadthSeries(), W = 1000, Hh = 220, L = 34, R = 10, T = 8, B = 22, n = CONFIG.HISTORY_DAYS;
+  const X = i => L + i * (W - L - R) / (n - 1), Y = v => T + (100 - v) * (Hh - T - B) / 100;
+  let g = '';
+  for (const v of [0, 20, 40, 60, 80, 100]) g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v === 50 ? '#3a4558' : '#1e2633'}" ${v === 50 ? 'stroke-dasharray="4 4"' : ''}/><text x="${L - 6}" y="${Y(v) + 4}" fill="#7d8899" font-size="11" text-anchor="end">${v}%</text>`;
+  const ref = S.daily['/NQ'] || S.daily[STOCKS[0]] || [];
+  g += `<text x="${L}" y="${Hh - 4}" fill="#7d8899" font-size="11">${n} trading days ago</text><text x="${W - R}" y="${Hh - 4}" fill="#7d8899" font-size="11" text-anchor="end">latest</text>`;
+  const cols = {20: '#60a5fa', 50: '#f59e0b', 200: '#a78bfa'};
+  for (const k of [200, 50, 20]) g += `<path d="${svgPath(r[k], X, Y)}" fill="none" stroke="${cols[k]}" stroke-width="${k === 20 ? 1.4 : 2}"><title>% above ${k}-day MA</title></path>`;
+  const lastv = k => r[k][r[k].length - 1];
+  const box = document.getElementById('breadthHist'); if (!box) return;
+  box.innerHTML = `<div class="legend"><span><i style="background:${cols[20]}"></i>% above 20-day MA (${fin(lastv(20)) ? lastv(20).toFixed(0) : '—'}%)</span><span><i style="background:${cols[50]}"></i>% above 50-day MA (${fin(lastv(50)) ? lastv(50).toFixed(0) : '—'}%)</span><span><i style="background:${cols[200]}"></i>% above 200-day MA (${fin(lastv(200)) ? lastv(200).toFixed(0) : '—'}%)</span></div>
+    <svg viewBox="0 0 ${W} ${Hh}" style="width:100%;height:auto" title="Share of Nasdaq-100 names above each moving average, each trading day">${g}</svg>`;
+}
+
+/* ---------- MA tables ---------- */
+function maPill(d, inv) {
+  if (!fin(d)) return '<span class="pill na">n/a</span>';
+  const good = (d > 0) !== !!inv;
+  return `<span class="pill ${good ? 'up' : 'dn'}">${d > 0 ? 'ABOVE' : 'BELOW'} ${pct(d, 1)}</span>`;
+}
+function trendTag(t, inv) {
+  if (t === 'UPTREND') return `<span class="tag ${inv ? 'dn' : 'up'}">UPTREND</span>`;
+  if (t === 'DOWNTREND') return `<span class="tag ${inv ? 'up' : 'dn'}">DOWNTREND</span>`;
+  if (t === 'MIXED') return '<span class="tag mx">MIXED</span>';
+  return '<span class="tag na">—</span>';
+}
+function renderMATable(id, syms, withWeight) {
+  let rows = '';
+  for (const s of syms) {
+    const m = MACRO.find(x => x.symbol === s), inv = m ? m.inverse : false, st = stats(s);
+    const label = m ? m.label : s, nm = nameOf(s);
+    if (!st) { rows += `<tr title="${esc(nm)}: no data from the source for this symbol."><td class="sym">${esc(label)}</td><td class="l nm">${esc(nm)}</td>${withWeight ? `<td class="num">${fmt(WEIGHT[s], 2)}%</td>` : ''}<td colspan="6" class="d" style="text-align:center">no data</td></tr>`; continue; }
+    const tip = `${nm} (${s}): last daily close ${fmtSym(s, st.last)}, ${pct(st.chg)} vs prior close. Pills show distance from the 20/50/200-day simple moving averages of daily closes${inv ? '. Colors are flipped: a rising ' + label + ' is usually bad for stocks' : ''}. Trend: UPTREND = above all three, DOWNTREND = below all three, otherwise MIXED.`;
+    rows += `<tr title="${esc(tip)}"><td class="sym">${esc(label)}</td><td class="l nm">${esc(nm)}</td>${withWeight ? `<td class="num">${fmt(WEIGHT[s], 2)}%</td>` : ''}
+      <td class="num">${fmtSym(s, st.last)}</td><td class="num ${cls(st.chg, inv)}">${pct(st.chg)}</td>
+      <td>${maPill(st.d20, inv)}</td><td>${maPill(st.d50, inv)}</td><td>${maPill(st.d200, inv)}</td><td>${trendTag(st.trend, inv)}</td></tr>`;
+  }
+  const el = id === 'top' ? document.getElementById('breadthTop') : body(id); if (!el) return;
+  el.innerHTML = `<table><thead><tr><th>SYM</th><th class="l">NAME</th>${withWeight ? '<th>WEIGHT</th>' : ''}<th>LAST</th><th>1D %</th><th>vs 20-DAY MA</th><th>vs 50-DAY MA</th><th>vs 200-DAY MA</th><th>TREND</th></tr></thead><tbody>${rows}</tbody></table>`;
+  if (id === 'top') { const up = syms.filter(s => stats(s)?.trend === 'UPTREND').length, dn = syms.filter(s => stats(s)?.trend === 'DOWNTREND').length; const ts = document.getElementById('topSummary'); if (ts) ts.textContent = `${up} uptrend · ${dn} downtrend · ${syms.length - up - dn} mixed`; }
+}
+
+/* ---------- heat map ---------- */
+function heatColor(c) {
+  if (!fin(c)) return '#2a3240';
+  const t = Math.min(Math.abs(c) / 3, 1);
+  return c >= 0 ? `rgb(${Math.round(20 + 0 * t)},${Math.round(60 + 110 * t)},${Math.round(45 + 30 * t)})` : `rgb(${Math.round(70 + 150 * t)},${Math.round(40 - 10 * t)},${Math.round(45 - 10 * t)})`;
+}
+/* Advancers / decliners columns (above the heat map), sortable by market cap or % move */
+function capOf(sym) {   // $B: live from Webull when available, else the morning brief's; otherwise null
+  const q = S.live && S.live.quotes && S.live.quotes[sym];
+  if (q && q.mcap) return q.mcap / 1e9;
+  const it = S.brief && S.brief.caps && S.brief.caps.items && S.brief.caps.items.find(c => c[0] === sym);
+  return it ? +it[1] : null;
+}
+// sort state: {k: 'sym'|'name'|'last'|'move'|'cap', rev: bool}; default = biggest movers first
+function adSortState() {
+  const v = load('adSort', null);
+  if (v && typeof v === 'object' && v.k) return v;
+  return {k: v === 'cap' ? 'cap' : 'move', rev: false};
+}
+function adColumnsHTML(list) {
+  const st = adSortState(), haveCaps = list.some(x => capOf(x.s) != null);
+  const size = x => capOf(x.s) ?? (x.w || 0) * 1e3;   // index weight tracks market cap when caps are missing
+  const adv = list.filter(x => x.st?.chg > 0), dec = list.filter(x => x.st?.chg < 0);
+  // natural order per column: % move = biggest move first (gainers high to low, losers low to high);
+  // market cap and last = largest first; symbol and name = A to Z. Clicking the same header again reverses it.
+  const cmp = {
+    sym: (a, b) => a.s.localeCompare(b.s),
+    name: (a, b) => nameOf(a.s).localeCompare(nameOf(b.s)),
+    last: (a, b) => (b.st.last ?? 0) - (a.st.last ?? 0),
+    cap: (a, b) => size(b) - size(a),
+  };
+  const sortIt = (arr, isDec) => {
+    const c = st.k === 'move' ? (isDec ? (a, b) => a.st.chg - b.st.chg : (a, b) => b.st.chg - a.st.chg) : cmp[st.k] || cmp.cap;
+    arr.sort((a, b) => st.rev ? -c(a, b) : c(a, b));
+  };
+  sortIt(adv, false); sortIt(dec, true);
+  const capTxt = x => { const c = capOf(x.s); return c != null ? (c >= 1000 ? '$' + (c / 1000).toFixed(2) + 'T' : '$' + Math.round(c) + 'B') : fmt(x.w, 2) + '%'; };
+  const rows = arr => arr.length ? arr.map(x => `<tr title="${esc(nameOf(x.s))}"><td class="l"><b>${x.s}</b></td><td class="l d nm">${esc(nameOf(x.s))}</td><td class="num">${fpx(x.st.last)}</td><td class="num ${cls(x.st.chg)}">${pct(x.st.chg)}</td><td class="num d">${capTxt(x)}</td></tr>`).join('') : '<tr><td class="l d">none</td></tr>';
+  const th = (k, label, l) => `<th class="adth${l ? ' l' : ''}${st.k === k ? ' on' : ''}" data-k="${k}" title="Sort by ${label.toLowerCase()} (click again to reverse)">${label}${st.k === k ? (st.rev ? ' ▲' : ' ▼') : ''}</th>`;
+  const head = `<tr>${th('sym', 'SYM', 1)}${th('name', 'NAME', 1)}${th('last', 'LAST')}${th('move', '1D %')}${th('cap', haveCaps ? 'MKT CAP' : 'WEIGHT')}</tr>`;
+  const col = (title, arr, c) => `<div class="adcol"><h3><span class="${c}">${title}</span><span class="adn ${c}">${arr.length}</span></h3><div class="lst"><table><thead>${head}</thead><tbody>${rows(arr)}</tbody></table></div></div>`;
+  return `<div class="adsort">Sort by <button data-k="cap" class="${st.k === 'cap' ? 'on' : ''}">Market cap</button><button data-k="move" class="${st.k === 'move' ? 'on' : ''}">% move</button><span style="margin-left:8px">or click any column header · click again to reverse</span></div>
+    <div class="adcols">${col('ADVANCERS', adv, 'g')}${col('DECLINERS', dec, 'r')}</div>`;
+}
+/* ---------- live prices (Webull) on top of the daily closes ---------- */
+function etSession(d = new Date()) {
+  const p = new Intl.DateTimeFormat('en-US', {timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23'}).formatToParts(d);
+  const g = k => p.find(x => x.type === k)?.value, wd = g('weekday'), m = +g('hour') * 60 + +g('minute');
+  if (wd === 'Sat' || wd === 'Sun') return 'closed';
+  return m < 240 ? 'closed' : m < 570 ? 'pre-market' : m < 960 ? 'open' : m < 1200 ? 'after-hours' : 'closed';
+}
+function liveLabel() {
+  if (!S.live || S.source !== 'webull') return '';
+  const s = etSession(), t = new Date(S.live.asof).toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit', second: '2-digit'});
+  return s === 'closed' ? '' : `LIVE ${s === 'open' ? '' : '(' + s + ' vs last close) '}${t} · `;
+}
+// Rebuild S.daily from the pristine daily closes plus today's live price (when the quote is from today).
+// If the daily series already has a bar for today it is replaced, otherwise today's price is added as a new bar.
+function applyLive() {
+  const today = etDate(), trading = etSession() !== 'closed';
+  for (const s of STOCKS) {
+    const base = S.dailyBase[s]; if (!base) continue;
+    const q = S.live && S.live.quotes && S.live.quotes[s];
+    const qToday = q && q.t && etDate(new Date(q.t)) === today;
+    // during a session, a stock with no trade yet today counts as unchanged instead of showing yesterday's move
+    if (!q || (!qToday && !trading)) { S.daily[s] = base; continue; }
+    const hasToday = S.dailyLastT[s] && etDate(new Date(S.dailyLastT[s])) === today;
+    if (hasToday && !qToday) { S.daily[s] = base; continue; }
+    const px = qToday ? q.price : base[base.length - 1];
+    S.daily[s] = hasToday ? [...base.slice(0, -1), px] : [...base, px];
+  }
+}
+let liveBusy = false;
+async function loadLive() {
+  if (S.source !== 'webull' || liveBusy || !Object.keys(S.dailyBase).length || etSession() === 'closed') return;
+  liveBusy = true;
+  try {
+    const j = await fetchJSON(api('/quotes?symbols=' + STOCKS.map(enc).join(',')), 20000);
+    if (!j || !j.quotes) return;
+    S.live = j; applyLive();
+    if (isOn('breadth')) renderSection('breadth');
+    if (isOn('heat')) renderHeat();
+    const lbl = liveLabel(); if (lbl) $('#asof').textContent = lbl.replace(/ · $/, '');
+  } catch (e) { /* older proxy without /quotes, or a hiccup: the 15-minute daily refresh still runs */ }
+  finally { liveBusy = false; }
+}
+
+/* ---------- macro strip: VIX, 10-year yield, dollar index (Yahoo, delayed) ---------- */
+// colours are from a stocks point of view: a rising VIX, yield or dollar is shown red
+const MSTRIP = [
+  {sym: '$VIX', label: 'VIX', name: 'CBOE volatility index', fmt: v => v.toFixed(2), chg: (a, b) => `${sgn(a - b)}${Math.abs(a - b).toFixed(2)} (${sgn(a - b)}${Math.abs((a / b - 1) * 100).toFixed(1)}%)`},
+  {sym: '^TNX', label: '10Y', name: '10-year Treasury yield', fmt: v => v.toFixed(3) + '%', chg: (a, b) => `${sgn(a - b)}${Math.abs(Math.round((a - b) * 100))} bp`},
+  {sym: '/DX', label: 'DXY', name: 'US dollar index', fmt: v => v.toFixed(2), chg: (a, b) => `${sgn(a - b)}${Math.abs(a - b).toFixed(2)} (${sgn(a - b)}${Math.abs((a / b - 1) * 100).toFixed(2)}%)`},
+];
+function sgn(x) { return x > 0 ? '+' : x < 0 ? '−' : ''; }
+async function loadMacroStrip() {
+  const out = await Promise.all(MSTRIP.map(async m => {
+    try {
+      const j = await fetchJSON(CONFIG.YAHOO_PROXY + '/history/' + enc(m.sym) + '?bars=3', 20000);
+      const c = (j.closes || []).filter(fin); if (c.length < 2) throw new Error('no data');
+      const a = c[c.length - 1], b = c[c.length - 2], d = Math.abs(a - b);
+      const when = j.lastT ? new Date(j.lastT).toLocaleString('en-US', {weekday: 'short', hour: 'numeric', minute: '2-digit'}) : '';
+      return `<span class="mi" title="${m.name}: ${m.fmt(a)} vs previous close ${m.fmt(b)}${when ? ' · last data ' + when : ''}. Red = rising (usually a headwind for stocks).">${''
+        }<b>${m.label}</b><span class="v">${m.fmt(a)}</span><span class="c ${d < 1e-9 ? 'd' : a > b ? 'r' : 'g'}">${m.chg(a, b)}</span></span>`;
+    } catch (e) { return `<span class="mi" title="${m.name}: no data from the Yahoo proxy"><b>${m.label}</b><span class="d">—</span></span>`; }
+  }));
+  $('#mstrip').innerHTML = out.join('') + '<span class="note">delayed · Yahoo</span>';
+}
+
+function renderHeat() {
+  const keep = [...document.querySelectorAll('#sec-heat .adcol .lst')].map(e => e.scrollTop);
+  const list = STOCKS.map(s => ({s, w: WEIGHT[s], st: stats(s)})).sort((a, b) => (b.st?.chg ?? -999) - (a.st?.chg ?? -999));
+  const span = w => w >= 5 ? [4, 3] : w >= 2.5 ? [3, 2] : w >= 1 ? [2, 2] : w >= 0.5 ? [2, 1] : [1, 1];
+  body('heat').innerHTML = adColumnsHTML(list) + `<div class="heat">${list.map(x => { const [c, r] = span(x.w); return `<div style="grid-column:span ${c};grid-row:span ${r};background:${heatColor(x.st?.chg)}" title="${esc(nameOf(x.s))} (${x.s}) · weight ${fmt(x.w, 2)}% · last ${fpx(x.st?.last)} · ${pct(x.st?.chg)} on the day"><b>${x.s}</b><span>${pct(x.st?.chg, 1)}</span></div>`; }).join('')}</div>`;
+  document.querySelectorAll('#sec-heat .adsort button, #sec-heat th.adth').forEach(b => b.onclick = () => {
+    const cur = adSortState(), k = b.dataset.k;
+    store('adSort', {k, rev: cur.k === k && b.tagName === 'TH' ? !cur.rev : false});   // header click on the active column flips the order
+    renderHeat();
+  });
+  document.querySelectorAll('#sec-heat .adcol .lst').forEach((e, i) => { if (keep[i]) e.scrollTop = keep[i]; });
+  const up = list.filter(x => x.st?.chg > 0).length;
+  status('heat', `${liveLabel()}sorted best to worst · tile size = index weight · ${up} up / ${list.length - up} down or flat`);
+}
+
+/* =====================================================================
+   Intraday + alerts
+   ===================================================================== */
+const LEVEL_NAMES = {pdh: 'previous day high', pdl: 'previous day low', pdc: 'previous day close', onh: 'overnight high', onl: 'overnight low', onv: 'overnight VWAP', orh: 'opening range high', orl: 'opening range low', vwap: 'session VWAP'};
+const LEVEL_SHORT = {pdh: 'PDH', pdl: 'PDL', pdc: 'PDC', onh: 'ONH', onl: 'ONL', onv: 'ONV', orh: 'ORH', orl: 'ORL', vwap: 'VWAP'};
+const LEVEL_COL = {pdh: '#22c55e', pdl: '#ef4444', pdc: '#94a3b8', onh: '#38bdf8', onl: '#f472b6', onv: '#a78bfa', orh: '#facc15', orl: '#facc15', vwap: '#f59e0b'};
+// Futures are left out of the short-timeframe charts on purpose (daily tables and 1h/4h/D levels only).
+const intraSyms = () => TOP.slice(0, CONFIG.INTRA_TOP_N).map(t => t[0]);
+
+function intraTrend(p, a, b, c) { if (![p, a, b, c].every(fin)) return '—'; if (p > a && a > b && b > c) return 'UPTREND'; if (p < a && a < b && b < c) return 'DOWNTREND'; return 'MIXED'; }
+
+async function loadIntraday() {
+  const syms = intraSyms();
+  if (S.source === 'mock') { for (const s of syms) ingestIntra(s, mockIntraday(s)); }
+  else {
+    let fails = 0;
+    await pool(syms, CONFIG.FETCH_CONCURRENCY, async s => {
+      try { ingestIntra(s, await fetchJSON(api(`/intraday/${enc(s)}?bars=${CONFIG.INTRA_BARS}&tf=${CONFIG.INTRA_TF_MIN}`))); }
+      catch (e) { fails++; if (!S.intra[s]) S.intra[s] = {error: e.message}; }
+    });
+    status('intraday', `updated ${new Date().toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit', second: '2-digit'})}${fails ? ` · ${fails} failed` : ''} · every ${CONFIG.INTRA_REFRESH_BY_SOURCE[S.source] || 60}s`);
+  }
+  if (isOn('intraday')) renderIntraday();
+  renderLatest(); if (isOn('alerts')) renderAlerts();
+}
+function ingestIntra(sym, d) {
+  const c = d.closes || []; if (!c.length) return;
+  const s20 = smaSeries(c, 20), s50 = smaSeries(c, 50), s200 = smaSeries(c, 200);
+  const last = c[c.length - 1], L = d.levels || {};
+  const base = fin(L.pdc) ? L.pdc : (S.daily[sym] ? S.daily[sym][S.daily[sym].length - 1] : null);
+  const rec = {closes: c, lastT: d.lastT, levels: L, s20, s50, s200, last, chg: fin(base) ? (last / base - 1) * 100 : null,
+    trend: intraTrend(last, s20.at(-1), s50.at(-1), s200.at(-1))};
+  S.intra[sym] = rec;
+  detectAlerts(sym, rec);
+  checkLevelAlerts(sym, last);
+}
+
+/* --- alert engine --- */
+function loadAlerts() { const a = load('alerts', null); S.alerts = a && a.day === etDate() ? a.list : []; }
+function saveAlerts() { store('alerts', {day: etDate(), list: S.alerts.slice(-500)}); }
+function addAlert(sym, dir, msg) {
+  if (load('alerts', {}).day && load('alerts', {}).day !== etDate()) S.alerts = [];   // new trading day
+  const a = {t: Date.now(), sym, dir, msg}; S.alerts.push(a); saveAlerts();
+  if ($('#popAlerts').checked) toast(`${dir === 'up' ? '▲' : '▼'} ${msg}`, dir === 'up' ? 'up' : 'dn', 9000);
+}
+function bandSide(p, lvl, bandPct, prev) { const b = bandPct / 100; if (p > lvl * (1 + b)) return 'above'; if (p < lvl * (1 - b)) return 'below'; return prev; }
+function detectAlerts(sym, r) {
+  const st = S.alertState[sym] || (S.alertState[sym] = {}), p = r.last, L = r.levels, lab = labelOf(sym), first = !st.init;
+  const fire = (dir, msg) => { if (!first) addAlert(sym, dir, `${lab} ${msg}`); };
+  for (const k of ['pdh', 'pdl', 'pdc', 'onh', 'onl', 'onv']) {
+    if (!fin(L[k])) continue;
+    const key = 'lv_' + k, prev = st[key] && st[key].v === L[k] ? st[key].side : undefined;
+    const side = bandSide(p, L[k], CONFIG.LEVEL_BAND_PCT, prev);
+    if (prev && side !== prev) fire(side === 'above' ? 'up' : 'down', `crossed ${side} ${LEVEL_NAMES[k]} (${fmtSym(sym, L[k])})`);
+    st[key] = {v: L[k], side};
+  }
+  if (fin(L.orh) && fin(L.orl)) {
+    const b = CONFIG.LEVEL_BAND_PCT / 100;
+    let s = st.or; if (p > L.orh * (1 + b)) s = 'above'; else if (p < L.orl * (1 - b)) s = 'below'; else if (p < L.orh && p > L.orl) s = 'inside';
+    if (st.or && s !== st.or) {
+      if (s === 'above') fire('up', `broke above the 30-minute opening range (${fmtSym(sym, L.orh)})`);
+      else if (s === 'below') fire('down', `broke below the 30-minute opening range (${fmtSym(sym, L.orl)})`);
+      else fire(st.or === 'above' ? 'down' : 'up', `fell back inside the opening range (${fmtSym(sym, L.orl)}–${fmtSym(sym, L.orh)})`);
+    }
+    st.or = s;
+  }
+  if (fin(L.vwap)) {
+    const side = bandSide(p, L.vwap, CONFIG.VWAP_BAND_PCT, st.vwap);
+    if (st.vwap && side !== st.vwap) fire(side === 'above' ? 'up' : 'down', `crossed ${side} session VWAP (${fmtSym(sym, L.vwap)})`);
+    st.vwap = side;
+  }
+  if (st.trend && r.trend !== st.trend && r.trend !== '—') fire(r.trend === 'UPTREND' ? 'up' : r.trend === 'DOWNTREND' ? 'down' : (st.trend === 'UPTREND' ? 'down' : 'up'), `trend changed ${st.trend} → ${r.trend}`);
+  st.trend = r.trend;
+  const sg = (a, b) => fin(a) && fin(b) ? Math.sign(a - b) : 0;
+  const x1 = sg(r.s20.at(-1), r.s50.at(-1)), x2 = sg(r.s50.at(-1), r.s200.at(-1));
+  if (st.x1 && x1 && x1 !== st.x1) fire(x1 > 0 ? 'up' : 'down', `20 SMA crossed ${x1 > 0 ? 'above' : 'below'} the 50 SMA (2-min)`);
+  if (st.x2 && x2 && x2 !== st.x2) fire(x2 > 0 ? 'up' : 'down', `50 SMA crossed ${x2 > 0 ? 'above' : 'below'} the 200 SMA (2-min)`);
+  if (x1) st.x1 = x1; if (x2) st.x2 = x2;
+  st.init = true;
+}
+
+/* --- intraday charts --- */
+function intraChart(sym, r) {
+  const n = CONFIG.INTRA_CHART_BARS, W = 320, H = 150, R = 44, T = 6, B = 6;
+  const c = r.closes.slice(-n), a = r.s20.slice(-n), b = r.s50.slice(-n), d = r.s200.slice(-n);
+  const vals = [...c, ...a, ...b, ...d].filter(fin);
+  let lo = Math.min(...vals), hi = Math.max(...vals); const pad = (hi - lo) * 0.06 || hi * 0.001; lo -= pad; hi += pad;
+  const X = i => i * (W - R) * 0.96 / (c.length - 1 || 1), Y = v => T + (hi - v) * (H - T - B) / (hi - lo);   // 0.96: leave ~4% empty space after the last bar
+  let g = '';
+  const lv = Object.entries(r.levels || {}).filter(([k, v]) => fin(v) && v >= lo && v <= hi && LEVEL_SHORT[k]);
+  const used = [];
+  for (const [k, v] of lv) {
+    let y = Y(v); g += `<line x1="0" x2="${W - R}" y1="${y}" y2="${y}" stroke="${LEVEL_COL[k]}" stroke-dasharray="3 3" stroke-width="0.8" opacity=".8"><title>${LEVEL_NAMES[k]} ${fmtSym(sym, v)}</title></line>`;
+    while (used.some(u => Math.abs(u - y) < 9)) y += 9; used.push(y);
+    g += `<text x="${W - R + 2}" y="${y + 3}" fill="${LEVEL_COL[k]}" font-size="8.5" font-family="Consolas,monospace">${LEVEL_SHORT[k]}</text>`;
+  }
+  g += `<path d="${svgPath(d, X, Y)}" fill="none" stroke="#a78bfa" stroke-width="1"/><path d="${svgPath(b, X, Y)}" fill="none" stroke="#f59e0b" stroke-width="1"/><path d="${svgPath(a, X, Y)}" fill="none" stroke="#60a5fa" stroke-width="1"/>`;
+  g += `<path d="${svgPath(c, X, Y)}" fill="none" stroke="#e5e7eb" stroke-width="1.4"/>`;
+  return `<svg viewBox="0 0 ${W} ${H}">${g}</svg>`;
+}
+function renderIntraday() {
+  const syms = intraSyms();
+  ext('intraday', `<span class="legend" style="margin:0"><span><i style="background:#e5e7eb"></i>price</span><span><i style="background:#60a5fa"></i>20</span><span><i style="background:#f59e0b"></i>50</span><span><i style="background:#a78bfa"></i>200 SMA</span><span class="d">dashed: PDH/PDL/PDC, ON high/low, OR, VWAP</span></span>`);
+  body('intraday').innerHTML = `<div class="igrid">${syms.map(s => {
+    const r = S.intra[s];
+    if (!r || r.error || !r.closes) return `<div class="icard"><div class="top"><span class="sym">${esc(labelOf(s))}</span><span class="d">${r && r.error ? 'no data' : 'loading…'}</span></div></div>`;
+    const L = r.levels || {}, lvTxt = Object.keys(LEVEL_SHORT).filter(k => fin(L[k])).map(k => `${LEVEL_SHORT[k]} ${fmtSym(s, L[k])}`).join(' · ');
+    return `<div class="icard" title="${esc(nameOf(s))}: ${CONFIG.INTRA_TF_MIN}-minute closes (incl. pre/after hours) with 20/50/200 SMAs. Last candle ${etTime(r.lastT)} ET. ${lvTxt}">
+      <div class="top"><span class="sym">${esc(labelOf(s))}</span><span class="num">${fmtSym(s, r.last)}</span><span class="num ${cls(r.chg)}">${pct(r.chg)}</span><span style="margin-left:auto">${trendTag(r.trend)}</span></div>${intraChart(s, r)}</div>`;
+  }).join('')}</div>`;
+}
+function alertRow(a) { return `<div class="arow" title="${esc(nameOf(a.sym))}"><span class="tm">${etTime(a.t)}</span><span class="ar ${a.dir === 'up' ? 'g' : 'r'}">${a.dir === 'up' ? '▲' : '▼'}</span><span class="s">${esc(labelOf(a.sym))}</span><span>${esc(a.msg)}</span></div>`; }
+function renderLatest() {
+  if (!isOn('latest')) return;
+  const l = S.alerts.slice(-10).reverse();
+  body('latest').innerHTML = l.length ? l.map(alertRow).join('') : '<div class="empty">No alerts yet today. Alerts appear when prices cross key levels, VWAP, the opening range, or moving averages.</div>';
+  status('latest', `${S.alerts.length} today · times ET`);
+}
+function renderAlerts() {
+  const l = S.alerts, up = l.filter(a => a.dir === 'up').length, dn = l.length - up;
+  let sc = 0; const pts = [0, ...l.map(a => (sc += a.dir === 'up' ? 1 : -1))];
+  const W = 400, H = 160, mx = Math.max(3, ...pts.map(Math.abs)), X = i => 6 + i * (W - 12) / Math.max(pts.length - 1, 1), Y = v => H / 2 - v * (H / 2 - 10) / mx;
+  const chart = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;background:var(--panel2);border-radius:4px"><line x1="0" x2="${W}" y1="${H / 2}" y2="${H / 2}" stroke="#3a4558" stroke-dasharray="4 4"/>
+    <path d="${svgPath(pts, X, Y)}" fill="none" stroke="${sc >= 0 ? '#22c55e' : '#ef4444'}" stroke-width="2"/><text x="6" y="14" fill="#7d8899" font-size="11">running score: ${sc > 0 ? '+' : ''}${sc}</text></svg>`;
+  body('alerts').innerHTML = `<div class="split"><div class="alist">${l.length ? [...l].reverse().map(alertRow).join('') : '<div class="empty">No alerts yet today.</div>'}</div>
+    <div><div class="cards" style="grid-template-columns:1fr 1fr;margin-bottom:8px"><div class="card" title="Alerts pointing up today"><div class="t">UP ALERTS</div><div class="big g">${up}</div></div><div class="card" title="Alerts pointing down today"><div class="t">DOWN ALERTS</div><div class="big r">${dn}</div></div></div>${chart}
+    <div class="hint" style="margin-top:4px">+1 for each up alert, −1 for each down alert. Cleared each new trading day.</div></div></div>`;
+  status('alerts', `${l.length} today`);
+}
+
+/* =====================================================================
+   Levels: support / resistance
+   ===================================================================== */
+const TFS = ['1m', '5m', '15m', '30m', '1h', '4h', '1d'];
+const FUT_TFS = ['1h', '4h', '1d'];            // futures: bigger timeframes only
+const tfsFor = s => INDEX_FUT.includes(s) ? FUT_TFS : TFS;
+const tfOf = s => { const t = S.levelsTF[s] || '1h'; return tfsFor(s).includes(t) ? t : '1h'; };
+// Futures left out: they only come delayed (Yahoo) until Webull offers futures data.
+const levelSyms = () => [...CONFIG.LEVELS_ETFS, ...CONFIG.LEVELS_STOCKS];
+function findLevels(cs) {
+  const K = CONFIG.LEVELS_PIVOT_K, pts = [];
+  for (let i = K; i < cs.length - K; i++) {
+    let hi = true, lo = true;
+    for (let j = i - K; j <= i + K; j++) { if (j === i) continue; if (cs[j].h > cs[i].h) hi = false; if (cs[j].l < cs[i].l) lo = false; }
+    if (hi) pts.push(cs[i].h); if (lo) pts.push(cs[i].l);
+  }
+  pts.sort((a, b) => a - b);
+  const cl = [];
+  for (const p of pts) { const c = cl[cl.length - 1]; if (c && Math.abs(p / c.mean - 1) <= 0.003) { c.sum += p; c.n++; c.mean = c.sum / c.n; } else cl.push({sum: p, n: 1, mean: p}); }
+  const last = cs[cs.length - 1].c;
+  const res = cl.filter(c => c.mean > last).sort((a, b) => b.n - a.n || a.mean - b.mean).slice(0, CONFIG.LEVELS_PER_SIDE);
+  const sup = cl.filter(c => c.mean <= last).sort((a, b) => b.n - a.n || b.mean - a.mean).slice(0, CONFIG.LEVELS_PER_SIDE);
+  return [...res.map(c => ({p: c.mean, n: c.n, kind: 'res'})), ...sup.map(c => ({p: c.mean, n: c.n, kind: 'sup'}))];
+}
+async function loadLevels() {
+  if (!isOn('levels')) return;
+  const syms = levelSyms();
+  await pool(syms, CONFIG.FETCH_CONCURRENCY, async s => loadLevelSym(s, false));
+  renderLevels();
+  status('levels', `updated ${new Date().toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'})} · every ${CONFIG.LEVELS_REFRESH_SEC / 60} min`);
+}
+async function loadLevelSym(s, draw = true) {
+  const tf = tfOf(s);
+  try {
+    const cs = S.source === 'mock' ? mockCandles(s) : (await fetchJSON(api(`/hourly/${enc(s)}?bars=${CONFIG.LEVELS_BARS}&tf=${tf}`))).candles;
+    S.candles[s] = {tf, cs}; S.autoLevels[s] = cs.length > 2 * CONFIG.LEVELS_PIVOT_K ? findLevels(cs) : [];
+    const p = S.intra[s] && S.intra[s].last != null ? S.intra[s].last : cs[cs.length - 1].c;
+    checkLevelAlerts(s, p);
+  } catch (e) { S.candles[s] = {tf, error: e.message}; }
+  if (draw) drawLevelCard(s);
+}
+function checkLevelAlerts(sym, p) {
+  if (!fin(p)) return;
+  const lv = [...(S.autoLevels[sym] || []).map(l => ({p: l.p, what: (l.kind === 'res' ? 'resistance' : 'support') + ` (${S.candles[sym]?.tf || ''}, ${l.n} touches)`})),
+    ...(S.userLevels[sym] || []).filter(u => u.alert).map(u => ({p: u.p, what: 'my level'}))];
+  const st = S.levelState[sym] || (S.levelState[sym] = {});
+  const seen = {};
+  for (const l of lv) {
+    const key = l.p.toPrecision(6); seen[key] = 1;
+    const band = 0.0005, side = p > l.p * (1 + band) ? 'above' : p < l.p * (1 - band) ? 'below' : 'touch';
+    const prev = st[key];
+    if (prev && prev !== side) {
+      const lab = labelOf(sym), px = fmtSym(sym, l.p);
+      if (side === 'touch') addAlert(sym, prev === 'below' ? 'up' : 'down', `${lab} touching ${l.what} ${px}`);
+      else if ((prev === 'below' || prev === 'touch') && side === 'above') addAlert(sym, 'up', `${lab} broke above ${l.what} ${px}`);
+      else if ((prev === 'above' || prev === 'touch') && side === 'below') addAlert(sym, 'down', `${lab} broke below ${l.what} ${px}`);
+    }
+    st[key] = side;
+  }
+  for (const k in st) if (!seen[k]) delete st[k];
+}
+function levelGeom(s) {
+  const d = S.candles[s], cs = d.cs, W = 800, H = CONFIG.LEVELS_CHART_H, R = 62, T = 8, B = 18;
+  let lo = Math.min(...cs.map(c => c.l)), hi = Math.max(...cs.map(c => c.h)); const pad = (hi - lo) * 0.04; lo -= pad; hi += pad;
+  return {cs, W, H, R, T, B, lo, hi, Y: v => T + (hi - v) * (H - T - B) / (hi - lo), P: y => hi - (y - T) * (hi - lo) / (H - T - B), step: (W - R) / (cs.length + 10)};   // + 10 empty candle slots of breathing room after the last candle
+}
+function levelSVG(s) {
+  const d = S.candles[s];
+  if (!d || d.error || !d.cs || !d.cs.length) return `<div class="empty">${d && d.error ? 'no data: ' + esc(d.error) : 'loading…'}</div>`;
+  const G = levelGeom(s), {cs, W, H, R, Y, step} = G; let g = '';
+  for (let i = 0; i <= 5; i++) { const v = G.lo + (G.hi - G.lo) * i / 5, y = Y(v); g += `<line x1="0" x2="${W - R}" y1="${y}" y2="${y}" stroke="#1b2230"/><text x="${W - R + 4}" y="${y + 3}" fill="#5f6b7d" font-size="10" font-family="Consolas,monospace">${fmtSym(s, v)}</text>`; }
+  cs.forEach((c, i) => {
+    const x = i * step + step / 2, up = c.c >= c.o, col = up ? '#22c55e' : '#ef4444', bw = Math.max(1, step * 0.62);
+    g += `<line x1="${x}" x2="${x}" y1="${Y(c.h)}" y2="${Y(c.l)}" stroke="${col}" stroke-width="1"/><rect x="${x - bw / 2}" y="${Y(Math.max(c.o, c.c))}" width="${bw}" height="${Math.max(1, Math.abs(Y(c.o) - Y(c.c)))}" fill="${col}"/>`;
+  });
+  for (const l of S.autoLevels[s] || []) {
+    if (l.p < G.lo || l.p > G.hi) continue; const y = Y(l.p), col = l.kind === 'res' ? '#ef4444' : '#22c55e';
+    g += `<line x1="0" x2="${W - R}" y1="${y}" y2="${y}" stroke="${col}" stroke-width="${(0.8 + Math.min(l.n, 8) * 0.45).toFixed(2)}" opacity=".75"><title>${l.kind === 'res' ? 'Resistance' : 'Support'} ${fmtSym(s, l.p)} · ${l.n} swing points</title></line>`;
+    g += `<text x="${W - R + 4}" y="${y + 3}" fill="${col}" font-size="10.5" font-weight="700" font-family="Consolas,monospace">${fmtSym(s, l.p)}</text>`;
+  }
+  (S.userLevels[s] || []).forEach((u, idx) => {
+    const y = Y(Math.min(Math.max(u.p, G.lo), G.hi));
+    g += `<line class="ul" data-i="${idx}" x1="0" x2="${W - R}" y1="${y}" y2="${y}" stroke="#38bdf8" stroke-width="1.6" stroke-dasharray="${u.alert ? '' : '6 4'}"><title>My level ${fmtSym(s, u.p)} · alert ${u.alert ? 'ON' : 'OFF'} · drag to move, click to toggle alert, right-click to delete</title></line>`;
+    g += `<text x="${W - R + 4}" y="${y + 3}" fill="#38bdf8" font-size="10.5" font-family="Consolas,monospace">${u.alert ? '🔔' : ''}${fmtSym(s, u.p)}</text>`;
+  });
+  const last = cs[cs.length - 1].c, yl = Y(last);
+  g += `<line x1="0" x2="${W - R}" y1="${yl}" y2="${yl}" stroke="#e5e7eb" stroke-dasharray="1 3" opacity=".6"/><rect x="${W - R + 1}" y="${yl - 7}" width="${R - 2}" height="14" fill="#e5e7eb"/><text x="${W - R + 4}" y="${yl + 4}" fill="#0b0e13" font-size="10.5" font-weight="700" font-family="Consolas,monospace">${fmtSym(s, last)}</text>`;
+  const t0 = new Date(cs[0].t), t1 = new Date(cs[cs.length - 1].t), fd = t => t.toLocaleDateString('en-US', {month: 'short', day: 'numeric'}) + (d.tf === '1d' ? '' : ' ' + t.toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'}));
+  g += `<text x="2" y="${H - 4}" fill="#5f6b7d" font-size="10">${fd(t0)}</text><text x="${W - R - 2}" y="${H - 4}" fill="#5f6b7d" font-size="10" text-anchor="end">${fd(t1)}</text>`;
+  return `<svg data-sym="${esc(s)}" viewBox="0 0 ${W} ${H}">${g}</svg>`;
+}
+function drawLevelCard(s) {
+  const el = document.querySelector(`.lcard[data-sym="${CSS.escape(s)}"]`); if (!el) return renderLevels();
+  const tf = tfOf(s);
+  el.querySelectorAll('.tfs button').forEach(b => b.classList.toggle('on', b.dataset.tf === tf));
+  el.querySelector('.chart').innerHTML = levelSVG(s); wireLevelChart(el.querySelector('svg'), s);
+}
+function renderLevels() {
+  const syms = levelSyms();
+  ext('levels', '<span class="hint">click chart = add my level · drag = move · click my line = alert on/off · right-click = delete</span>');
+  body('levels').innerHTML = `<div class="lgrid">${syms.map(s => {
+    const tf = tfOf(s);
+    return `<div class="lcard" data-sym="${esc(s)}"><div class="top"><span class="sym">${esc(labelOf(s))}</span><span class="d">${esc(nameOf(s))}</span>
+      <span class="tfs" style="margin-left:auto">${tfsFor(s).map(t => `<button data-tf="${t}" class="${t === tf ? 'on' : ''}">${t === '1d' ? 'D' : t}</button>`).join('')}</span></div><div class="chart">${levelSVG(s)}</div></div>`;
+  }).join('')}</div>`;
+  body('levels').querySelectorAll('.lcard').forEach(el => {
+    const s = el.dataset.sym;
+    el.querySelectorAll('.tfs button').forEach(b => b.onclick = () => { S.levelsTF[s] = b.dataset.tf; store('levelsTF', S.levelsTF); el.querySelector('.chart').innerHTML = '<div class="empty">loading…</div>'; loadLevelSym(s); });
+    const svg = el.querySelector('svg'); if (svg) wireLevelChart(svg, s);
+  });
+}
+function wireLevelChart(svg, s) {
+  if (!svg || !S.candles[s] || !S.candles[s].cs) return;
+  const G = levelGeom(s);
+  const vy = ev => { const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()).y; };
+  const near = y => { const u = S.userLevels[s] || []; let best = -1, bd = 7; u.forEach((l, i) => { const d = Math.abs(G.Y(l.p) - y); if (d < bd) { bd = d; best = i; } }); return best; };
+  let drag = null;
+  svg.onmousedown = ev => { if (ev.button !== 0) return; const y = vy(ev); drag = {i: near(y), y0: y, moved: false}; ev.preventDefault(); };
+  svg.onmousemove = ev => {
+    if (!drag || drag.i < 0) return; const y = vy(ev); if (Math.abs(y - drag.y0) > 3) drag.moved = true;
+    if (drag.moved) { S.userLevels[s][drag.i].p = G.P(y); const ln = svg.querySelector(`line.ul[data-i="${drag.i}"]`); if (ln) { ln.setAttribute('y1', y); ln.setAttribute('y2', y); } }
+  };
+  svg.onmouseup = ev => {
+    if (!drag) return; const d = drag; drag = null; const y = vy(ev);
+    if (d.i >= 0 && d.moved) { /* moved */ }
+    else if (d.i >= 0) S.userLevels[s][d.i].alert = !S.userLevels[s][d.i].alert;
+    else (S.userLevels[s] = S.userLevels[s] || []).push({p: G.P(y), alert: true});
+    store('userLevels', S.userLevels); S.levelState[s] = {}; drawLevelCard(s);
+  };
+  svg.onmouseleave = () => { if (drag && drag.moved) { store('userLevels', S.userLevels); drawLevelCard(s); } drag = null; };
+  svg.oncontextmenu = ev => { const i = near(vy(ev)); if (i >= 0) { ev.preventDefault(); S.userLevels[s].splice(i, 1); store('userLevels', S.userLevels); drawLevelCard(s); } };
+}
+
+/* =====================================================================
+   Economy + earnings (snapshots)
+   ===================================================================== */
+function econTag(it) {
+  const a = parseFloat(it.actual), f = parseFloat(it.forecast);
+  if (!fin(a) || !fin(f)) return '<span class="tag na">—</span>';
+  if (Math.abs(a - f) <= 0.05) return '<span class="tag mx">IN LINE</span>';
+  if (it.kind === 'infl') return a > f ? '<span class="tag dn">HOT</span>' : '<span class="tag up">COOL</span>';
+  if (it.kind === 'lower') return a < f ? '<span class="tag up">BEAT</span>' : '<span class="tag dn">MISS</span>';
+  return a > f ? '<span class="tag up">BEAT</span>' : '<span class="tag dn">MISS</span>';
+}
+/* Economy table + weekly economic calendar from the morning brief (shown in the Economy section) */
+function econFromBrief(E) {
+  let h = '';
+  if (E.items) h += bmore(`ECONOMY · ${E.asof || ''}`, `<ol class="takeaways">${(E.takeaways || []).map(t => `<li>${esc(t)}</li>`).join('')}</ol>
+    <table><thead><tr><th>RELEASE</th><th class="l">PERIOD</th><th class="l">RELEASED</th><th>ACTUAL</th><th>EXPECTED</th><th>PRIOR</th><th class="l">RESULT</th></tr></thead><tbody>
+    ${E.items.map(i => `<tr><td>${esc(i.name)}</td><td class="l">${esc(i.period)}</td><td class="l">${esc(i.date)}</td><td class="num">${esc(i.actual)}</td><td class="num">${esc(i.expected)}</td><td class="num d">${esc(i.prior)}</td><td class="l">${bchip(i.res, i.res === 'inline' ? 'in line' : i.res)}</td></tr>`).join('')}</tbody></table>
+    ${(E.upcoming || []).map(u => `<div class="mb-ev"><span class="t">${esc(u[0])}</span>${esc(u[1])}</div>`).join('')}<div class="mb-src">${blinks(E.sources)}</div>`, true);
+  if (E.calendar) h += bmore(`ECONOMIC CALENDAR · ${(E.calendar.week || '').toUpperCase()} · TIMES ET · ★ = MARKET-MOVING`, `<div class="mb-cal">${(E.calendar.days || []).map(d => `<div class="day"><b>${esc(d.day)}</b>${(d.events || []).map(e => `<div class="mb-ev${e[2] ? ' key' : ''}"><span class="t">${esc(e[0])}</span>${esc(e[1])}</div>`).join('') || '<div class="mb-ev d">nothing scheduled</div>'}</div>`).join('')}</div>${E.calendar.note ? `<div class="hint" style="margin-top:4px">${esc(E.calendar.note)}</div>` : ''}<div class="mb-src">${blinks(E.calendar.sources)}</div>`, true);
+  return h;
+}
+function renderEcon() {
+  const BE = S.brief && S.brief.econ;
+  if (BE && (BE.items || BE.calendar)) {
+    $('#sec-econ h2').textContent = 'ECONOMY · FROM THE MORNING BRIEF';
+    ext('econ', ''); status('econ', 'updates with the morning brief (5:30 and 8:35 AM ET)');
+    body('econ').innerHTML = econFromBrief(BE);
+    return;
+  }
+  const E = ECON_EMBEDDED; $('#sec-econ h2').textContent = 'ECONOMY: INFLATION, JOBS, CONSUMER · AS OF ' + (E.asof || '—');
+  if (!E.items.length) { body('econ').innerHTML = '<div class="empty">No snapshot yet. Ask Claude: "Refresh the ECON_EMBEDDED and EARNINGS data in ndx-breadth-dashboard.html".</div>'; return; }
+  body('econ').innerHTML = `<ol class="takeaways">${E.takeaways.map(t => `<li>${esc(t)}</li>`).join('')}</ol>
+    <table><thead><tr><th>RELEASE</th><th class="l">PERIOD</th><th>ACTUAL</th><th>FORECAST</th><th>PREVIOUS</th><th>RESULT</th></tr></thead><tbody>
+    ${E.items.map(it => `<tr title="${esc(it.name)} for ${esc(it.period)}: actual ${esc(it.actual)} vs forecast ${esc(it.forecast)} (previous ${esc(it.previous)}). ${it.kind === 'infl' ? 'Inflation gauge: above forecast = HOT.' : it.kind === 'lower' ? 'Lower is better: below forecast = BEAT.' : 'Growth gauge: above forecast = BEAT.'}"><td>${esc(it.name)}</td><td class="l">${esc(it.period)}</td><td class="num">${esc(it.actual)}</td><td class="num">${esc(it.forecast)}</td><td class="num d">${esc(it.previous)}</td><td>${econTag(it)}</td></tr>`).join('')}</tbody></table>
+    <h3 style="font-size:11px;letter-spacing:.06em;color:var(--dim);margin:12px 0 4px">COMING UP</h3>
+    <table class="cal"><thead><tr><th class="l">DATE</th><th class="l">TIME (ET)</th><th class="l">RELEASE</th><th>FORECAST</th></tr></thead><tbody>
+    ${E.upcoming.map(u => `<tr title="${esc(u.name)}"><td class="l">${esc(u.date)}</td><td class="l">${esc(u.time)}</td><td class="l">${esc(u.name)}</td><td class="num">${esc(u.forecast || '—')}</td></tr>`).join('')}</tbody></table>
+    <div class="src">Sources: ${E.sources.map(s => `<a href="${esc(s)}" target="_blank" rel="noopener">${esc(s.replace(/^https?:\/\/(www\.)?/, '').split('/')[0])}</a>`).join(' · ')}</div>`;
+  status('econ', 'snapshot · not live');
+}
+function beatTag(a, e) {
+  const x = parseFloat(String(a).replace(/[$,B]/g, '')), y = parseFloat(String(e).replace(/[$,B]/g, ''));
+  if (!fin(x) || !fin(y)) return '';
+  if (Math.abs(x - y) / Math.abs(y || 1) < 0.005) return ' <span class="tag mx">IN LINE</span>';
+  return x > y ? ' <span class="tag up">BEAT</span>' : ' <span class="tag dn">MISS</span>';
+}
+/* Earnings recap + calendar from the morning brief (shown in the Earnings section) */
+function earningsFromBrief(R) {
+  let h = '';
+  if (R.items) h += bmore(`EARNINGS RECAP (${R.items.length}) · ${R.asof || ''}`, `<div class="mb-grid">${R.items.map(i => `<div class="mb-card"><div class="hd"><span class="mb-tag">${esc(i.sym)}</span>${i.rating ? bchip(i.rating, rlabel(i.rating)) : ""}<b>${esc(i.name)}</b>${i.idx ? `<span class="mb-chip mb-neutral">${esc(i.idx === 'ndx' ? 'Nasdaq-100' : i.idx === 'spx' ? 'S&P 500' : i.idx)}</span>` : ''}<span class="mb-why" style="margin-left:auto">${esc(i.date)}</span></div><div class="mb-head">${esc(i.head)}</div>${i.why ? `<div class="mb-why">${esc(i.why)}</div>` : ""}<div class="mb-why">Stock: ${esc(i.move)}</div><ul class="mb-pts">${(i.pts || []).map(p => `<li>${esc(p)}</li>`).join('')}</ul></div>`).join('')}</div><div class="mb-src">${blinks(R.sources)}</div>`, true);
+  if (R.calendar) h += bmore(`EARNINGS CALENDAR · ${(R.calendar.week || '').toUpperCase()} · BMO = BEFORE OPEN, AMC = AFTER CLOSE`, `<div class="mb-cal">${(R.calendar.days || []).map(d => `<div class="day"><b>${esc(d.day)}</b>${(d.items || []).map(e => `<div class="mb-ev${e[4] ? ' key' : ''}"><span class="t">${esc(e[0])}</span>${esc(e[1])} <span class="d">· ${esc(e[2])} · est ${esc(e[3])}</span></div>`).join('') || '<div class="mb-ev d">none listed</div>'}</div>`).join('')}</div><div class="mb-src">${blinks(R.calendar.sources)}</div>`, true);
+  return h;
+}
+function renderEarnings() {
+  const R = S.brief && S.brief.earnings;
+  if (R && (R.items || R.calendar)) {
+    $('#sec-earnings h2').textContent = 'EARNINGS · FROM THE MORNING BRIEF';
+    ext('earnings', ''); status('earnings', 'updates with the morning brief (5:30 and 8:35 AM ET)');
+    body('earnings').innerHTML = earningsFromBrief(R);
+    return;
+  }
+  const E = EARNINGS; $('#sec-earnings h2').textContent = 'EARNINGS RECAP: LARGE NASDAQ-100 AND S&P 500 REPORTS' + (E.asof ? ' · AS OF ' + E.asof : '');
+  if (!E.items.length) { body('earnings').innerHTML = '<div class="empty">No snapshot yet.</div>'; return; }
+  const gt = g => /raise/i.test(g) ? `<span class="tag up">${esc(g)}</span>` : /lower|cut|below/i.test(g) ? `<span class="tag dn">${esc(g)}</span>` : `<span class="tag na">${esc(g || '—')}</span>`;
+  body('earnings').innerHTML = `<table><thead><tr><th>SYM</th><th class="l">COMPANY</th><th class="l">REPORTED</th><th>EPS vs EST</th><th>REVENUE vs EST</th><th>GUIDANCE</th><th>STOCK MOVE</th><th class="l">NOTE</th></tr></thead><tbody>
+    ${E.items.map(i => `<tr title="${esc(i.name)}: ${esc(i.note || '')}"><td class="sym">${esc(i.sym)}</td><td class="l">${esc(i.name)}</td><td class="l">${esc(i.date)}</td>
+      <td class="num">${esc(i.eps)} vs ${esc(i.epsEst)}${beatTag(i.eps, i.epsEst)}</td><td class="num">${esc(i.rev)} vs ${esc(i.revEst)}${beatTag(i.rev, i.revEst)}</td>
+      <td>${gt(i.guide)}</td><td class="num ${cls(parseFloat(i.move))}">${esc(i.move)}</td><td class="l" style="white-space:normal;max-width:420px">${esc(i.note || '')}</td></tr>`).join('')}</tbody></table>
+    ${E.upcoming ? `<div class="hint" style="margin-top:8px">${esc(E.upcoming)}</div>` : ''}`;
+  status('earnings', 'snapshot · not live');
+}
+
+/* =====================================================================
+   Morning brief (from the morning-brief GitHub repo; local morning-brief.js as backup)
+   ===================================================================== */
+function briefFromText(txt) {
+  try { const i = txt.indexOf('{'), j = txt.lastIndexOf('}'); return JSON.parse(txt.slice(i, j + 1)); }   // plain data: no code run
+  catch (e) { const s = document.createElement('script'); s.text = txt; document.head.appendChild(s); s.remove(); return window.MORNING_BRIEF || null; }
+}
+function briefFromLocalFile() {
+  return new Promise(res => {
+    const s = document.createElement('script'); s.src = 'morning-brief.js?t=' + Date.now();
+    s.onload = () => { res(window.MORNING_BRIEF || null); s.remove(); }; s.onerror = () => { res(null); s.remove(); };
+    document.head.appendChild(s);
+  });
+}
+async function loadBrief() {
+  let b = null, src = 'github';
+  try {
+    const r = await fetch(CONFIG.BRIEF_URL + '?t=' + Date.now(), {cache: 'no-store'});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    b = briefFromText(await r.text());
+  } catch (e) { console.warn('Morning brief: GitHub unavailable, using local file', e); }
+  if (!b) { b = await briefFromLocalFile(); src = 'local'; }
+  if (!b) { S.brief = null; S.briefErr = 'Could not load the brief from GitHub or the local morning-brief.js file.'; if (isOn('brief')) renderBrief(); return; }
+  const updated = S.brief && (S.brief.asof !== b.asof || S.brief.date !== b.date);
+  S.brief = b; S.briefSrc = src; S.briefErr = null; S.briefChecked = Date.now();
+  if (isOn('brief')) renderBrief();
+  if (isOn('heat') && Object.keys(S.daily).length) renderHeat();   // market caps come with the brief
+  if (updated) toast('Morning brief updated: ' + b.asof, 'up', 12000);
+}
+const rlabel = r => ({bull: "bullish", bear: "bearish", neutral: "neutral"})[String(r).toLowerCase()] || String(r).replace("-", " ");
+const bchip = (r, label) => { const k = String(r || 'unknown').toLowerCase(); return `<span class="mb-chip mb-${esc(k)}">${esc(label || k.replace('-', ' '))}</span>`; };
+const blinks = arr => (arr || []).map(s => /^https?:\/\//i.test(s[1] || '') ? `<a href="${esc(s[1])}" target="_blank" rel="noopener">${esc(s[0])}</a>` : esc(s[0])).join('');
+const bmore = (title, inner, open) => `<details class="mb-more"${open ? ' open' : ''}><summary>${esc(title)}</summary><div>${inner}</div></details>`;
+const bfixed = (title, inner) => `<div class="mb-more mb-fixed"><div class="mb-fixed-h">${esc(title)}</div><div>${inner}</div></div>`;   // always open, no collapse
+// Card #1 of the brief: today's events from the brief's weekly economic calendar (times ET)
+function todayCalCard(B) {
+  const days = (B.econ && B.econ.calendar && B.econ.calendar.days) || [];
+  const p = new Intl.DateTimeFormat('en-US', {timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric'}).formatToParts(new Date());
+  const g = k => p.find(x => x.type === k).value, today = `${g('weekday')} ${g('month')} ${g('day')}`;   // e.g. "Tue Dec 15"
+  const d = days.find(x => String(x.day || '').replace(/\s+/g, ' ').trim().startsWith(today));
+  const ev = d ? (d.events || []) : null, keyN = ev ? ev.filter(e => e[2]).length : 0;
+  const why = !d ? 'not in this week\'s calendar' : ev.length ? `${ev.length} events${keyN ? ` · ${keyN} market-moving` : ''} · times ET` : 'nothing scheduled';
+  // event = [time, name, major, result, rating]; older briefs put the result inside the name ("Retail sales: actual 0.0%, ...")
+  const now = etSecNow();
+  const row = e => {
+    let name = String(e[1] || ''), res = e[3] || '', rt = e[4] || '';
+    const m = !res && name.match(/^(.*?)[:;]\s*(actual\b.*)$/i); if (m) { name = m[1]; res = m[2]; }
+    const t = evSec(e[0]), nf = /not found/i.test(res), upcoming = !res && t != null && t > now;
+    if (nf) { res = 'waiting for the number'; rt = ''; }   // no rating until the result is known
+    const chip = rt ? bchip(rt, rlabel(rt)) : nf ? '<span class="mb-evdue">pending</span>' : res ? '' : upcoming ? '<span class="mb-evdue">due</span>' : '';
+    return `<div class="mb-ev${e[2] ? ' key' : ''}"><span class="t">${esc(e[0])}</span><div class="evn">${esc(name)}</div><div class="res">${esc(res)}</div><span class="rt">${chip}</span></div>`;
+  };
+  const list = ev && ev.length ? '<div class="mb-ev mb-evh"><span>Time</span><span>Event</span><span>Results</span><span class="rt">Rating</span></div>' + ev.map(row).join('')
+    : `<div class="mb-ev d">${d ? 'Nothing scheduled today.' : 'No calendar entry for ' + esc(today) + ' in this brief.'}</div>`;
+  return `<div class="mb-card mb-calcard"><div class="hd"><span class="mb-tag">1. TODAY'S CALENDAR</span><span class="mb-why">${esc(today)} · ${esc(why)}</span></div>${list}</div>`;
+}
+/* ---- economic event pop-ups: 1 minute before each timed event on today's calendar ---- */
+function todayEvents() {
+  const B = S.brief, days = (B && B.econ && B.econ.calendar && B.econ.calendar.days) || [];
+  const p = new Intl.DateTimeFormat('en-US', {timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric'}).formatToParts(new Date());
+  const g = k => p.find(x => x.type === k).value, today = `${g('weekday')} ${g('month')} ${g('day')}`;
+  const d = days.find(x => String(x.day || '').replace(/\s+/g, ' ').trim().startsWith(today));
+  return d ? (d.events || []) : [];
+}
+function etSecNow() {   // seconds since midnight, New York time
+  const p = new Intl.DateTimeFormat('en-US', {timeZone: 'America/New_York', hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit'}).formatToParts(new Date());
+  const g = k => +p.find(x => x.type === k).value; return (g('hour') % 24) * 3600 + g('minute') * 60 + g('second');
+}
+const evSec = t => { const m = String(t || '').match(/^\s*(\d{1,2}):(\d{2})\s*(AM|PM)/i); if (!m) return null; let h = +m[1] % 12; if (/pm/i.test(m[3])) h += 12; return h * 3600 + +m[2] * 60; };
+let evPop = null;   // {at: seconds ET, timer}
+function checkEventPops() {
+  if (!$('#evAlerts').checked || evPop) return;
+  const now = etSecNow(), day = etDate(), seen = load('evPopSeen', {});
+  if (seen.day !== day) { seen.day = day; seen.at = []; }
+  const groups = {};
+  for (const e of todayEvents()) { const at = evSec(e[0]); if (at !== null && at - now > 0 && at - now <= 60 && !seen.at.includes(at)) (groups[at] = groups[at] || []).push(e); }
+  const at = Object.keys(groups).map(Number).sort((a, b) => a - b)[0];
+  if (at === undefined) return;
+  seen.at.push(at); store('evPopSeen', seen); showEventPop(at, groups[at]);
+}
+function showEventPop(at, evs) {
+  const key = evs.some(e => e[2]);
+  $('#evpop .box').classList.toggle('key', key);
+  $('#evpopWhen').textContent = (key ? '★ MARKET-MOVING · ' : '') + 'ECONOMIC EVENT AT ' + evs[0][0].toUpperCase() + ' ET';
+  $('#evpopList').innerHTML = evs.map(e => `<div class="ev${e[2] ? ' key' : ''}">${e[2] ? '★ ' : ''}${esc(e[1])}</div>`).join('');
+  const tick = () => {
+    const left = at - etSecNow(), cd = $('#evpopCd');
+    if (left > 0) { cd.textContent = 'in 0:' + String(left).padStart(2, '0'); cd.classList.remove('now'); }
+    else { cd.textContent = 'releasing now'; cd.classList.add('now'); if (left < -90) hideEventPop(); }
+  };
+  tick(); evPop = {at, timer: setInterval(tick, 500)};
+  $('#evpop').classList.add('on'); $('#evpopOk').focus();
+  try { const a = new AudioContext(), o = a.createOscillator(), v = a.createGain(); o.frequency.value = key ? 880 : 660; v.gain.setValueAtTime(.15, a.currentTime); v.gain.exponentialRampToValueAtTime(.001, a.currentTime + .6); o.connect(v).connect(a.destination); o.start(); o.stop(a.currentTime + .6); } catch (e) {}
+}
+function hideEventPop() { if (!evPop) return; clearInterval(evPop.timer); evPop = null; $('#evpop').classList.remove('on'); }
+function renderBrief() {
+  const B = S.brief;
+  if (!B) { body('brief').innerHTML = `<div class="empty">${esc(S.briefErr || 'Loading the morning brief…')}</div>`; return; }
+  const fresh = B.date === etDate();
+  $('#sec-brief h2').textContent = 'MORNING BRIEF · ' + String(B.label || B.date || '').toUpperCase();
+  ext('brief', `<span class="mb-asof ${fresh ? 'fresh' : ''}" title="Green = today's brief. Updates weekdays at 5:30 AM (before data), 8:35 AM (8:30 releases), 9:46 AM (9:45 releases and the open), 10:01 AM (10:00 releases) and 11:31 AM (midday). All times ET.">${esc(B.asof || '')}</span>`
+    + (fresh ? '' : ' <span class="r" style="font-weight:700">not today\'s brief</span>')
+    + (S.briefSrc === 'local' ? ' <span class="r" style="font-weight:700">GitHub unavailable: showing local copy</span>' : ''));
+  status('brief', `checked ${new Date(S.briefChecked).toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'})} · rechecks every ${CONFIG.BRIEF_REFRESH_MIN} min`);
+  let h = '';
+  if (B.outlook) h += `<div class="mb-outlook">${bchip(B.outlook.rating)}<div>${esc(B.outlook.text)}</div></div>`;
+  // Hormuz lives inside GEOPOLITICS as its first bullet (older briefs had a separate HORMUZ card)
+  let items = (B.items || []).slice(); const hz = items.findIndex(it => it.tag === 'HORMUZ'), gp = items.find(it => it.tag === 'GEOPOLITICS');
+  if (hz >= 0 && gp) { gp.bullets = [['Hormuz', items[hz].text || ''], ...(gp.bullets || []).filter(b => !(Array.isArray(b) && /hormuz/i.test(b[0])))]; items.splice(hz, 1); }
+  h += `<div class="mb-grid">${todayCalCard(B)}${items.map((it, i) => `<div class="mb-card"><div class="hd"><span class="mb-tag">${i + 2}. ${esc(it.tag)}</span>${bchip(it.rating)}<span class="mb-why">${esc(it.why)}</span></div>${it.text ? `<div>${esc(it.text)}</div>` : ''}${(it.bullets || []).length ? `<ul class="mb-pts">${it.bullets.map(b => Array.isArray(b) ? `<li><b>${esc(b[0])}:</b> ${esc(b[1])}</li>` : `<li>${esc(b)}</li>`).join('')}</ul>` : ''}</div>`).join('')}</div>`;
+  if (B.news && B.news.length) h += bfixed(`TOP NEWS (${B.news.length})`, `<div class="mb-grid">${B.news.map(n => `<div class="mb-card"><div class="hd">${bchip(n.rating)}<span class="mb-tag">${esc(n.day)}</span></div><div class="mb-head">${esc(n.head)}</div><div class="mb-why">${esc(n.why)}</div><div>${esc(n.text)}</div><div class="mb-src">${blinks(n.src)}</div></div>`).join('')}</div>`);
+  if (isOn('econ')) renderEcon();   // the economy table and economic calendar live in the Economy section
+  if (isOn('earnings')) renderEarnings();   // the earnings recap and calendar live in the Earnings section
+  if (B.sources && B.sources.length) h += bmore('SOURCES', `<div class="mb-src" style="display:flex;flex-direction:column;gap:2px">${blinks(B.sources).replace(/<\/a>/g, '</a><br>')}</div>`);
+  body('brief').innerHTML = h;
+}
+
+/* =====================================================================
+   Start-up + timers
+   ===================================================================== */
+let intraTimer = null;
+function scheduleIntraday() {
+  clearInterval(intraTimer);
+  intraTimer = setInterval(loadIntraday, (CONFIG.INTRA_REFRESH_BY_SOURCE[S.source] || 60) * 1000);
+}
+async function refreshAll() {
+  await loadDaily();
+  scheduleIntraday();
+  await loadIntraday();
+  loadLevels();
+}
+document.addEventListener('DOMContentLoaded', async () => {
+  $('#evAlerts').checked = load('evAlerts', true);
+  $('#evAlerts').onchange = e => { store('evAlerts', e.target.checked); if (!e.target.checked) hideEventPop(); };
+  $('#evpopOk').onclick = hideEventPop; $('#evpopX').onclick = hideEventPop;
+  $('#evpop').onclick = e => { if (e.target.id === 'evpop') hideEventPop(); };
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') hideEventPop(); });
+  setInterval(checkEventPops, 5000);
+  $('#popAlerts').checked = load('popAlerts', false);
+  $('#popAlerts').onchange = e => store('popAlerts', e.target.checked);
+  $('#refreshBtn').onclick = () => refreshAll();
+  $('#sourceSel').value = S.pref;
+  $('#sourceSel').onchange = e => { S.pref = e.target.value; store('source', S.pref); refreshAll(); };
+  loadAlerts();
+  buildSections();
+  SECTIONS.forEach(s => { if (isOn(s.id) && s.id !== 'levels') renderSection(s.id); });
+  loadBrief();
+  loadMacroStrip();
+  setInterval(loadBrief, CONFIG.BRIEF_REFRESH_MIN * 60e3);
+  await refreshAll();
+  setInterval(loadDaily, CONFIG.DAILY_REFRESH_MIN * 60e3);
+  loadLive(); setInterval(loadLive, CONFIG.LIVE_QUOTES_SEC * 1000);
+  setInterval(loadMacroStrip, CONFIG.MACRO_STRIP_SEC * 1000);
+  setInterval(loadLevels, CONFIG.LEVELS_REFRESH_SEC * 1000);
+  // If Webull is the chosen source but its proxy wasn't up yet, switch over as soon as it answers
+  setInterval(async () => { if (S.pref === 'webull' && S.source !== 'webull' && await proxyUpFor('webull')) { toast('Webull proxy is up: switching to real-time data.', 'up', 6000); refreshAll(); } }, 30e3);
+  setInterval(() => { if (load('alerts', {}).day && load('alerts', {}).day !== etDate()) { S.alerts = []; saveAlerts(); renderLatest(); if (isOn('alerts')) renderAlerts(); } }, 60e3);
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "feeds": [
+    {"name": "Yahoo Finance", "url": "https://feeds.finance.yahoo.com/rss/2.0/headline?s=%5EGSPC,%5EIXIC,NQ%3DF&region=US&lang=en-US"},
+    {"name": "MarketWatch Top Stories", "url": "https://feeds.content.dowjones.io/public/rss/mw_topstories"},
+    {"name": "MarketWatch Market Pulse", "url": "https://feeds.content.dowjones.io/public/rss/mw_marketpulse"},
+    {"name": "CNBC Top News", "url": "https://www.cnbc.com/id/100003114/device/rss/rss.html"},
+    {"name": "CNBC Markets", "url": "https://www.cnbc.com/id/20910258/device/rss/rss.html"},
+    {"name": "Investing.com", "url": "https://www.investing.com/rss/news_25.rss"},
+    {"name": "Seeking Alpha", "url": "https://seekingalpha.com/market_currents.xml"}
+  ],
+  "sentiment": ["SPY", "QQQ", "IWM", "DIA", "NVDA", "TSLA"]
+}

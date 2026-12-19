@@ -1,0 +1,15 @@
+# Never commit keys or personal data
+config.json
+!yahoo-proxy/config.json
+*.log
+logs/
+webull_data_sdk.log
+
+# Generated
+cache/
+__pycache__/
+*.pyc
+sentiment-history.json
+app/node_modules/
+app/dist/
+build/

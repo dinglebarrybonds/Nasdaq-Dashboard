@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Morning Brief</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#0b0e13;--panel:#121720;--panel2:#171d28;--line:#232b38;--text:#d6dde8;--dim:#7d8899;
+  --green:#22c55e;--green-bg:rgba(34,197,94,.14);--red:#ef4444;--red-bg:rgba(239,68,68,.14);--yellow:#eab308;--yellow-bg:rgba(234,179,8,.14);--blue:#60a5fa;
+  --mono:ui-monospace,"Cascadia Mono",Consolas,Menlo,monospace}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:13px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}
+header{position:sticky;top:0;z-index:5;background:#0d1118;border-bottom:1px solid var(--line);padding:10px 16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+header h1{margin:0;font-size:15px;letter-spacing:.06em}
+#asof{font-size:14px;font-weight:700;padding:3px 10px;border-radius:4px;background:var(--yellow-bg);color:var(--yellow);border:1px solid var(--yellow)}
+#asof.fresh{background:var(--green-bg);color:var(--green);border-color:var(--green)}
+#srcNote{color:var(--dim);font-size:12px}
+#srcNote.warn{color:var(--red);font-weight:700}
+.spacer{flex:1}
+nav{display:flex;flex-wrap:wrap;gap:4px}
+nav a{font-size:11.5px;color:var(--dim);border:1px solid var(--line);border-radius:3px;padding:2px 8px}
+main{max-width:1500px;margin:0 auto;padding:12px 16px;display:flex;flex-direction:column;gap:12px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:5px}
+.panel>h2{margin:0;padding:7px 12px;font-size:12px;letter-spacing:.07em;background:var(--panel2);border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:baseline}
+.panel>h2 small{color:var(--dim);font-weight:400;letter-spacing:0;margin-left:auto}
+.pb{padding:10px 12px}
+.chip{display:inline-block;padding:1px 7px;border-radius:3px;font-size:10.5px;font-weight:700;letter-spacing:.04em;white-space:nowrap;text-transform:uppercase}
+.bull,.bullish-mild,.neutral-bull,.beat,.cool{background:var(--green-bg);color:var(--green)}
+.bear,.bearish-mild,.neutral-bear,.miss,.hot{background:var(--red-bg);color:var(--red)}
+.neutral,.inline,.unknown{background:#1e2430;color:#9aa4b2}
+.bullish-mild,.bearish-mild,.neutral-bull,.neutral-bear{opacity:.85}
+.outlook{display:flex;gap:12px;align-items:flex-start;font-size:15px}
+.outlook .chip{font-size:12px;padding:3px 10px;margin-top:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:8px}
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:8px 10px}
+.card .hd{display:flex;gap:8px;align-items:center;margin-bottom:4px;flex-wrap:wrap}
+.tag{font-family:var(--mono);font-weight:700;font-size:11.5px;color:#cbd5e1;background:#202838;border-radius:3px;padding:1px 6px}
+.why{color:var(--dim);font-style:italic;font-size:12px}
+.head{font-weight:700;font-size:13.5px}
+.src{font-size:11.5px;color:var(--dim);margin-top:4px}
+.src a{margin-right:10px}
+table{border-collapse:collapse;width:100%}
+th{color:var(--dim);font-weight:600;font-size:10.5px;letter-spacing:.05em;text-align:left;padding:4px 6px;border-bottom:1px solid var(--line)}
+td{padding:4px 6px;border-bottom:1px solid #1a212c;vertical-align:top}
+td.n{font-family:var(--mono);text-align:right;white-space:nowrap} th.n{text-align:right}
+ol.tk{margin:0 0 10px 18px;padding:0} ol.tk li{margin:3px 0}
+.cal{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+.cal .day{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:6px 8px}
+.cal .day b{display:block;font-size:12px;margin-bottom:3px}
+.ev{font-size:12px;padding:2px 0;border-top:1px solid #1d2430}
+.ev .t{font-family:var(--mono);color:var(--dim);margin-right:6px}
+.ev.key{color:#fff;font-weight:600}.ev.key::before{content:"★ ";color:var(--yellow)}
+ul.pts{margin:4px 0 0 16px;padding:0;font-size:12.5px} ul.pts li{margin:2px 0}
+.caps{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:3px}
+.caps div{background:var(--panel2);border-radius:3px;padding:2px 6px;font-family:var(--mono);font-size:11.5px;display:flex;justify-content:space-between}
+.note{color:var(--dim);font-size:12px;margin-top:6px}
+.empty{color:var(--dim);padding:20px;text-align:center;font-size:14px}
+</style>
+
+<!-- Load the brief from GitHub (falls back to the local morning-brief.js). Must stay BEFORE the render script. -->
+<script>
+(function () {
+  var url = 'https://raw.githubusercontent.com/dinglebarrybonds/morning-brief/main/morning-brief.js?t=' + Date.now();
+  try {
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', url, false);
+    xhr.send();
+    if (xhr.status !== 200) throw new Error('HTTP ' + xhr.status);
+    var s = document.createElement('script');
+    s.text = xhr.responseText;
+    document.currentScript.after(s);
+  } catch (e) {
+    console.warn('Morning brief: GitHub unavailable, using local file', e);
+    window.MORNING_BRIEF_LOCAL = true;
+    document.write('<script src="morning-brief.js"><\/script>');
+  }
+})();
+</script>
+</head>
+<body>
+<header>
+  <h1 id="title">MORNING BRIEF</h1>
+  <span id="asof">loading…</span>
+  <span id="srcNote"></span>
+  <span class="spacer"></span>
+  <nav>
+    <a href="#outlook">Outlook</a><a href="#items">Top 9</a><a href="#news">News</a><a href="#econ">Economy</a><a href="#cal">Calendar</a><a href="#earn">Earnings</a><a href="#caps">Caps</a><a href="#sources">Sources</a>
+    <a href="ndx-breadth-dashboard.html" title="Open the NDX breadth dashboard">Dashboard ↗</a>
+  </nav>
+</header>
+<main id="main"></main>
+
+<script>
+(function () {
+  var B = window.MORNING_BRIEF;
+  var $ = function (s) { return document.querySelector(s); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); };
+  var url = function (u) { u = String(u || ''); return /^https?:\/\//i.test(u) ? esc(u) : '#'; };
+  var chip = function (r, label) { var k = String(r || 'unknown').toLowerCase(); return '<span class="chip ' + esc(k) + '">' + esc(label || k.replace('-', ' ')) + '</span>'; };
+  var links = function (arr) { return (arr || []).map(function (s) { return '<a href="' + url(s[1]) + '" target="_blank" rel="noopener">' + esc(s[0]) + '</a>'; }).join(''); };
+  var panel = function (id, title, sub, inner) { return '<section class="panel" id="' + id + '"><h2>' + esc(title) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</h2><div class="pb">' + inner + '</div></section>'; };
+
+  if (!B) {
+    $('#asof').textContent = 'NO BRIEF LOADED';
+    $('#main').innerHTML = '<div class="empty">Couldn\'t load the brief from GitHub or from the local morning-brief.js file.</div>';
+    return;
+  }
+
+  // header
+  document.title = 'Morning Brief · ' + (B.label || B.date);
+  $('#title').textContent = 'MORNING BRIEF · ' + (B.label || B.date || '').toUpperCase();
+  $('#asof').textContent = B.asof || '';
+  var today = new Intl.DateTimeFormat('en-CA', {timeZone: 'America/New_York'}).format(new Date());
+  if (B.date === today) $('#asof').classList.add('fresh');
+  var notes = [];
+  if (window.MORNING_BRIEF_LOCAL) notes.push('GitHub unavailable: showing the local copy');
+  if (B.date !== today) notes.push('Not today\'s brief (' + B.date + ')');
+  if (notes.length) { $('#srcNote').textContent = notes.join(' · '); $('#srcNote').classList.add('warn'); }
+  else $('#srcNote').textContent = 'loaded from GitHub';
+
+  var h = '';
+
+  // outlook
+  if (B.outlook) h += panel('outlook', 'OUTLOOK', '', '<div class="outlook">' + chip(B.outlook.rating) + '<div>' + esc(B.outlook.text) + '</div></div>');
+
+  // top items
+  h += panel('items', 'TOP MARKET ITEMS', 'ranked by impact', '<div class="grid">' + (B.items || []).map(function (it, i) {
+    return '<div class="card"><div class="hd"><span class="tag">' + (i + 1) + '. ' + esc(it.tag) + '</span>' + chip(it.rating) + '<span class="why">' + esc(it.why) + '</span></div>' + (it.text ? '<div>' + esc(it.text) + '</div>' : '') + ((it.bullets || []).length ? '<ul class="pts">' + it.bullets.map(function (b) { return Array.isArray(b) ? '<li><b>' + esc(b[0]) + ':</b> ' + esc(b[1]) + '</li>' : '<li>' + esc(b) + '</li>'; }).join('') + '</ul>' : '') + '</div>';
+  }).join('') + '</div>');
+
+  // news
+  h += panel('news', 'TOP NEWS', 'last trading day + this morning', '<div class="grid">' + (B.news || []).map(function (n) {
+    return '<div class="card"><div class="hd">' + chip(n.rating) + '<span class="tag">' + esc(n.day) + '</span></div><div class="head">' + esc(n.head) + '</div><div class="why">' + esc(n.why) + '</div><div>' + esc(n.text) + '</div><div class="src">' + links(n.src) + '</div></div>';
+  }).join('') + '</div>');
+
+  // economy
+  var E = B.econ || {};
+  if (E.items) {
+    var et = '<ol class="tk">' + (E.takeaways || []).map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ol>';
+    et += '<table><thead><tr><th>RELEASE</th><th>PERIOD</th><th>RELEASED</th><th class="n">ACTUAL</th><th class="n">EXPECTED</th><th class="n">PRIOR</th><th>RESULT</th></tr></thead><tbody>' +
+      E.items.map(function (i) { return '<tr><td>' + esc(i.name) + '</td><td>' + esc(i.period) + '</td><td>' + esc(i.date) + '</td><td class="n">' + esc(i.actual) + '</td><td class="n">' + esc(i.expected) + '</td><td class="n">' + esc(i.prior) + '</td><td>' + chip(i.res, i.res === 'inline' ? 'in line' : i.res) + '</td></tr>'; }).join('') + '</tbody></table>';
+    if (E.upcoming && E.upcoming.length) et += '<div class="note" style="margin-top:10px"><b>Next up:</b></div>' + E.upcoming.map(function (u) { return '<div class="ev"><span class="t">' + esc(u[0]) + '</span>' + esc(u[1]) + '</div>'; }).join('');
+    if (E.sources) et += '<div class="src">' + links(E.sources) + '</div>';
+    h += panel('econ', 'ECONOMY', E.asof, et);
+  }
+  if (E.calendar) {
+    var c = E.calendar;
+    h += panel('cal', 'ECONOMIC CALENDAR · ' + (c.week || '').toUpperCase(), 'times ET · ★ = market-moving', '<div class="cal">' + (c.days || []).map(function (d) {
+      return '<div class="day"><b>' + esc(d.day) + '</b>' + ((d.events || []).length ? d.events.map(function (e) { return '<div class="ev' + (e[2] ? ' key' : '') + '"><span class="t">' + esc(e[0]) + '</span>' + esc(e[1]) + '</div>'; }).join('') : '<div class="ev" style="color:var(--dim)">nothing scheduled</div>') + '</div>';
+    }).join('') + '</div>' + (c.note ? '<div class="note">' + esc(c.note) + '</div>' : '') + '<div class="src">' + links(c.sources) + '</div>');
+  }
+
+  // earnings
+  var R = B.earnings || {};
+  if (R.items) {
+    var eh = '<div class="grid">' + R.items.map(function (i) {
+      return '<div class="card"><div class="hd"><span class="tag">' + esc(i.sym) + '</span><b>' + esc(i.name) + '</b>' + (i.idx ? '<span class="chip neutral">' + esc(i.idx === 'ndx' ? 'Nasdaq-100' : i.idx === 'spx' ? 'S&P 500' : i.idx) + '</span>' : '') + '<span class="why" style="margin-left:auto">' + esc(i.date) + '</span></div>' +
+        '<div class="head" style="font-size:12.5px">' + esc(i.head) + '</div>' + (i.why ? '<div class="why">' + esc(i.why) + '</div>' : '') + '<div class="why">Stock: ' + esc(i.move) + '</div><ul class="pts">' + (i.pts || []).map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul></div>';
+    }).join('') + '</div><div class="src">' + links(R.sources) + '</div>';
+    h += panel('earn', 'EARNINGS RECAP', R.asof, eh);
+  }
+  if (R.calendar) {
+    var k = R.calendar;
+    h += panel('earncal', 'EARNINGS CALENDAR · ' + (k.week || '').toUpperCase(), (k.asof || '') + ' · BMO = before open, AMC = after close · ★ = big name', '<div class="cal">' + (k.days || []).map(function (d) {
+      return '<div class="day"><b>' + esc(d.day) + '</b>' + ((d.items || []).length ? d.items.map(function (e) { return '<div class="ev' + (e[4] ? ' key' : '') + '" title="' + esc(e[1]) + '"><span class="t">' + esc(e[0]) + '</span>' + esc(e[1]) + ' <span style="color:var(--dim)">· ' + esc(e[2]) + ' · est ' + esc(e[3]) + '</span></div>'; }).join('') : '<div class="ev" style="color:var(--dim)">none listed</div>') + '</div>';
+    }).join('') + '</div>' + (k.note ? '<div class="note">' + esc(k.note) + '</div>' : '') + '<div class="src">' + links(k.sources) + '</div>');
+  }
+
+  // market caps
+  if (B.caps && B.caps.items) {
+    h += panel('caps', 'NASDAQ-100 MARKET CAPS ($B)', B.caps.asof, '<div class="caps">' + B.caps.items.map(function (c) { return '<div><b>' + esc(c[0]) + '</b><span>' + esc(Number(c[1]).toLocaleString('en-US')) + '</span></div>'; }).join('') + '</div><div class="src">' + links(B.caps.src) + '</div>');
+  }
+
+  // sources
+  h += panel('sources', 'SOURCES', '', '<div class="src" style="display:flex;flex-direction:column;gap:2px">' + links(B.sources).replace(/<\/a>/g, '</a><br>') + '</div>');
+
+  $('#main').innerHTML = h;
+})();
+</script>
+</body>
+</html>
