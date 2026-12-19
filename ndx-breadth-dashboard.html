@@ -137,6 +137,8 @@ details.mb-more>div{padding:6px 10px 10px}
 .mb-evdue{font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:.04em}
 .mb-ev.key{color:#fff;font-weight:600}.mb-ev.key::before{content:"★ ";color:var(--yellow)}.mb-calcard .mb-ev.key::before{content:none}.mb-calcard .mb-ev.key .t::before{content:"★ ";color:var(--yellow)}
 @media (min-width:820px){.mb-calcard{grid-column:span 2}}
+/* morning brief and top news: 3 cards wide (user choice); the last card stretches so no row ends with a gap */
+@media (min-width:1100px){.mb-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.mb-grid>.w2{grid-column:span 2}.mb-grid>.w3{grid-column:span 3}.mb-calcard.solo{grid-column:span 1}}
 ul.mb-pts{margin:3px 0 0 16px;padding:0} ul.mb-pts li{margin:1px 0}
 /* toast */
 #toasts{position:fixed;right:12px;bottom:12px;display:flex;flex-direction:column;gap:6px;z-index:100;max-width:420px}
@@ -1320,7 +1322,7 @@ function todayCalCard(B) {
   };
   const list = ev && ev.length ? '<div class="mb-ev mb-evh"><span>Time</span><span>Event</span><span>Results</span><span class="rt">Rating</span></div>' + ev.map(row).join('')
     : `<div class="mb-ev d">${d ? 'Nothing scheduled today.' : 'No calendar entry for ' + esc(today) + ' in this brief.'}</div>`;
-  return `<div class="mb-card mb-calcard"><div class="hd"><span class="mb-tag">1. TODAY'S CALENDAR</span><span class="mb-why">${esc(today)} · ${esc(why)}</span></div>${list}</div>`;
+  return `<div class="mb-card mb-calcard${ev && ev.length ? '' : ' solo'}"><div class="hd"><span class="mb-tag">1. TODAY'S CALENDAR</span><span class="mb-why">${esc(today)} · ${esc(why)}</span></div>${list}</div>`;
 }
 /* ---- economic event pop-ups: 1 minute before each timed event on today's calendar ---- */
 function todayEvents() {
@@ -1361,6 +1363,19 @@ function showEventPop(at, evs) {
   try { const a = new AudioContext(), o = a.createOscillator(), v = a.createGain(); o.frequency.value = key ? 880 : 660; v.gain.setValueAtTime(.15, a.currentTime); v.gain.exponentialRampToValueAtTime(.001, a.currentTime + .6); o.connect(v).connect(a.destination); o.start(); o.stop(a.currentTime + .6); } catch (e) {}
 }
 function hideEventPop() { if (!evPop) return; clearInterval(evPop.timer); evPop = null; $('#evpop').classList.remove('on'); }
+// FED and RATES are shown as one card (user choice); the briefs still write them separately.
+const RATE_SCORE = {bull: 3, 'bullish-mild': 2, 'neutral-bull': 1, neutral: 0, 'neutral-bear': -1, 'bearish-mild': -2, bear: -3};
+function joinFedRates(items) {
+  const fed = items.find(it => it.tag === 'FED'), rates = items.find(it => it.tag === 'RATES');
+  if (!fed || !rates) return items;
+  const avg = ((RATE_SCORE[fed.rating] || 0) + (RATE_SCORE[rates.rating] || 0)) / 2;   // rating halfway between the two; a tie goes to the stronger one
+  const rating = Object.keys(RATE_SCORE).sort((a, b) => Math.abs(RATE_SCORE[a] - avg) - Math.abs(RATE_SCORE[b] - avg) || Math.abs(RATE_SCORE[b]) - Math.abs(RATE_SCORE[a]))[0];
+  const pts = (n, it) => [...(it.text ? [[n, it.text]] : []), ...(it.bullets || [])];
+  const one = {tag: 'FED & RATES', rating, why: [fed.why, rates.why].filter(Boolean).join(' · '), bullets: [...pts('Fed', fed), ...pts('Rates', rates)]};
+  const at = Math.min(items.indexOf(fed), items.indexOf(rates)), rest = items.filter(it => it !== fed && it !== rates);
+  return [...rest.slice(0, at), one, ...rest.slice(at)];
+}
+const lastWide = (i, n, used) => { const left = (n + used) % 3; return i === n - 1 && left ? (left === 1 ? ' w3' : ' w2') : ''; };   // fill the last row of 3
 function renderBrief() {
   const B = S.brief;
   if (!B) { body('brief').innerHTML = `<div class="empty">${esc(S.briefErr || 'Loading the morning brief…')}</div>`; return; }
@@ -1375,8 +1390,10 @@ function renderBrief() {
   // Hormuz lives inside GEOPOLITICS as its first bullet (older briefs had a separate HORMUZ card)
   let items = (B.items || []).slice(); const hz = items.findIndex(it => it.tag === 'HORMUZ'), gp = items.find(it => it.tag === 'GEOPOLITICS');
   if (hz >= 0 && gp) { gp.bullets = [['Hormuz', items[hz].text || ''], ...(gp.bullets || []).filter(b => !(Array.isArray(b) && /hormuz/i.test(b[0])))]; items.splice(hz, 1); }
-  h += `<div class="mb-grid">${todayCalCard(B)}${items.map((it, i) => `<div class="mb-card"><div class="hd"><span class="mb-tag">${i + 2}. ${esc(it.tag)}</span>${bchip(it.rating)}<span class="mb-why">${esc(it.why)}</span></div>${it.text ? `<div>${esc(it.text)}</div>` : ''}${(it.bullets || []).length ? `<ul class="mb-pts">${it.bullets.map(b => Array.isArray(b) ? `<li><b>${esc(b[0])}:</b> ${esc(b[1])}</li>` : `<li>${esc(b)}</li>`).join('')}</ul>` : ''}</div>`).join('')}</div>`;
-  if (B.news && B.news.length) h += bfixed(`TOP NEWS (${B.news.length})`, `<div class="mb-grid">${B.news.map(n => `<div class="mb-card"><div class="hd">${bchip(n.rating)}<span class="mb-tag">${esc(n.day)}</span></div><div class="mb-head">${esc(n.head)}</div><div class="mb-why">${esc(n.why)}</div><div>${esc(n.text)}</div><div class="mb-src">${blinks(n.src)}</div></div>`).join('')}</div>`);
+  items = joinFedRates(items);
+  const calCols = todayEvents().length ? 2 : 1;   // today's calendar is 2 wide when there are events to list
+  h += `<div class="mb-grid">${todayCalCard(B)}${items.map((it, i) => `<div class="mb-card${lastWide(i, items.length, calCols)}"><div class="hd"><span class="mb-tag">${i + 2}. ${esc(it.tag)}</span>${bchip(it.rating)}<span class="mb-why">${esc(it.why)}</span></div>${it.text ? `<div>${esc(it.text)}</div>` : ''}${(it.bullets || []).length ? `<ul class="mb-pts">${it.bullets.map(b => Array.isArray(b) ? `<li><b>${esc(b[0])}:</b> ${esc(b[1])}</li>` : `<li>${esc(b)}</li>`).join('')}</ul>` : ''}</div>`).join('')}</div>`;
+  if (B.news && B.news.length) h += bfixed(`TOP NEWS (${B.news.length})`, `<div class="mb-grid">${B.news.map((n, i) => `<div class="mb-card${lastWide(i, B.news.length, 0)}"><div class="hd">${bchip(n.rating)}<span class="mb-tag">${esc(n.day)}</span></div><div class="mb-head">${esc(n.head)}</div><div class="mb-why">${esc(n.why)}</div><div>${esc(n.text)}</div><div class="mb-src">${blinks(n.src)}</div></div>`).join('')}</div>`);
   if (isOn('econ')) renderEcon();   // the economy table and economic calendar live in the Economy section
   if (isOn('earnings')) renderEarnings();   // the earnings recap and calendar live in the Earnings section
   if (B.sources && B.sources.length) h += bmore('SOURCES', `<div class="mb-src" style="display:flex;flex-direction:column;gap:2px">${blinks(B.sources).replace(/<\/a>/g, '</a><br>')}</div>`);
