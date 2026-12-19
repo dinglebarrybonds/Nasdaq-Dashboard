@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.19-35",
-  "notes": "Card 2 is now What to watch, a quick prep for the day. The Earnings card lists beat or miss and the stock move by ticker. Click a ticker on a Levels chart to change it. The Economy section is just the table.",
+  "version": "2026.12.19-36",
+  "notes": "Economy now shows the 10 key reports. Click one for what happened, why it matters and its trend over the past year. The DATA card says if news was good or bad. Economy and Earnings say you can click a row.",
   "min_app": "1.3.1",
   "files": [
     "ndx-breadth-dashboard.html",
@@ -8,5 +8,5 @@
     "morning-brief.js",
     "dashboard.ico"
   ],
-  "hash": "6fecf5322c6eeb6ab77bfd436bb97edab22ca83f3007bb6d580ec89616c717a0"
+  "hash": "1e12e2ddeae6f6e607fab5fdfb23dc4bcf1a120cfa5ebc31264a38f9dabb5c16"
 }

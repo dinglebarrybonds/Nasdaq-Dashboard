@@ -127,6 +127,10 @@ th.adth.on{color:#60a5fa}
 .mb-src{font-size:11px;color:var(--dim);margin-top:3px}.mb-src a{margin-right:9px}
 .mb-foot{margin-top:4px;font-size:11px;color:var(--dim)}.mb-foot summary{cursor:pointer;list-style:none}.mb-foot summary::-webkit-details-marker{display:none}.mb-foot summary:hover u{color:#fff}
 .earnq tr.ec{cursor:pointer}.earnq tr.ec:hover td{background:#18202c}.earnq .ar{display:inline-block;width:15px;font-size:9px;color:var(--dim)}.earnq tr.eb>td{white-space:normal;text-align:left;padding:4px 6px 8px 20px}
+.econq tr.nc{cursor:pointer}.econq tr.nc:hover td{background:#18202c}.econq .ar{display:inline-block;width:15px;font-size:9px;color:var(--dim)}.econq tr.eb>td{white-space:normal;text-align:left;padding:4px 6px 8px 20px}
+.clk{margin-left:12px;font-size:11.5px;font-weight:600;letter-spacing:0;text-transform:none;color:#7db4ff}.newt{margin-left:7px;padding:0 5px;border-radius:3px;font-size:9.5px;font-weight:700;background:#1d3a63;color:#a9ccff}
+.econq table.in2{width:auto;margin:8px 0 4px 16px}.econq .in2 th,.econq .in2 td{padding:2px 18px 2px 0}.ech{display:flex;flex-wrap:wrap;gap:4px 36px;margin:10px 0 2px 16px}.ech .ct{font-size:11.5px;font-weight:600;color:#c3ccd8}.mspark{vertical-align:middle;margin-right:8px}
+.ecb{display:block;margin:4px 0 2px;max-width:100%}.ecb text{fill:#8b98a9;font:10.5px var(--mono);text-anchor:middle}.ecb text.k{font-size:10px}.ecb text.on{fill:#fff;font-weight:700}.ecb rect{fill:#33435a}.ecb rect.on{fill:#7db4ff}
 .earnq{max-height:640px;overflow:auto;color-scheme:dark}.earnq thead th{position:sticky;top:0;background:#10151d;z-index:1}
 details.mb-more{margin-top:8px;border:1px solid var(--line);border-radius:4px;background:#10151d}
 details.mb-more>summary{cursor:pointer;padding:5px 10px;font-weight:700;font-size:11.5px;letter-spacing:.05em;color:#b8c2d0}
@@ -1540,18 +1544,252 @@ function newestFirst(items) {
   return items.map((i, k) => ({i, k, t: at(i.date)})).sort((a, b) => a.t === b.t ? a.k - b.k : b.t > a.t ? 1 : -1).map(x => x.i);
 }
 /* Economy table from the morning brief (shown in the Economy section) */
+// One year of past readings for each key report (BLS, BEA, Census, Labor Department, ISM), saved on ECON_HIST_DAY. Newer ones are added by themselves from the morning brief.
+const ECON_HIST_DAY = '2026-12-19';
+const ECON_HIST = {
+  cpi_m: [["2025-12", 0.3], ["2026-01", 0.2], ["2026-02", 0.3], ["2026-03", 0.9], ["2026-04", 0.6], ["2026-05", 0.5], ["2026-06", -0.4], ["2026-07", 0.1], ["2026-08", 0.4], ["2026-09", 0.6], ["2026-10", 0.4], ["2026-11", -0.1]],
+  cpi_y: [["2025-11", 2.7], ["2025-12", 2.7], ["2026-01", 2.4], ["2026-02", 2.4], ["2026-03", 3.3], ["2026-04", 3.8], ["2026-05", 4.2], ["2026-06", 3.5], ["2026-07", 3.4], ["2026-08", 3.4], ["2026-09", 3.7], ["2026-11", 3.7]],
+  ccpi_m: [["2025-12", 0.2], ["2026-01", 0.3], ["2026-02", 0.2], ["2026-03", 0.2], ["2026-04", 0.4], ["2026-05", 0.2], ["2026-06", 0], ["2026-07", 0.2], ["2026-08", 0.3], ["2026-09", 0.3], ["2026-10", 0.3], ["2026-11", 0.2]],
+  ccpi_y: [["2025-11", 2.6], ["2025-12", 2.6], ["2026-01", 2.5], ["2026-02", 2.5], ["2026-03", 2.6], ["2026-04", 2.8], ["2026-05", 2.9], ["2026-06", 2.6], ["2026-07", 2.5], ["2026-08", 2.4], ["2026-09", 2.6], ["2026-11", 2.9]],
+  pce_m: [["2025-10", 0.1], ["2025-11", 0.2], ["2025-12", 0.3], ["2026-01", 0.3], ["2026-02", 0.3], ["2026-03", 0.6], ["2026-04", 0.4], ["2026-05", 0.4], ["2026-06", -0.1], ["2026-07", 0.1], ["2026-08", 0.3], ["2026-09", 0.5], ["2026-10", 0.3]],
+  pce_y: [["2025-10", 2.7], ["2025-11", 2.7], ["2025-12", 2.8], ["2026-01", 2.7], ["2026-02", 2.8], ["2026-03", 3.4], ["2026-04", 3.6], ["2026-05", 3.8], ["2026-06", 3.5], ["2026-07", 3.4], ["2026-08", 3.5], ["2026-09", 3.7], ["2026-10", 3.8]],
+  cpce_m: [["2025-10", 0.2], ["2025-11", 0.2], ["2025-12", 0.3], ["2026-01", 0.4], ["2026-02", 0.3], ["2026-03", 0.3], ["2026-04", 0.3], ["2026-05", 0.3], ["2026-06", 0.1], ["2026-07", 0.1], ["2026-08", 0.3], ["2026-09", 0.3], ["2026-10", 0.3]],
+  cpce_y: [["2025-10", 2.7], ["2025-11", 2.7], ["2025-12", 2.9], ["2026-01", 2.9], ["2026-02", 3], ["2026-03", 3.1], ["2026-04", 3.1], ["2026-05", 3.2], ["2026-06", 3], ["2026-07", 3], ["2026-08", 3], ["2026-09", 3.1], ["2026-10", 3.3]],
+  ppi_m: [["2025-11", 0.4], ["2025-12", 0.4], ["2026-01", 0.6], ["2026-02", 0.5], ["2026-03", 0.8], ["2026-04", 1.1], ["2026-05", 0.5], ["2026-06", -0.1], ["2026-07", 0.2], ["2026-08", 0.4], ["2026-09", 1.4], ["2026-10", 0.1], ["2026-11", -0.1]],
+  ppi_y: [["2025-11", 3.1], ["2025-12", 3.1], ["2026-01", 3.1], ["2026-02", 3.4], ["2026-03", 4.3], ["2026-04", 5.7], ["2026-05", 5.9], ["2026-06", 5.6], ["2026-07", 4.9], ["2026-08", 5.5], ["2026-09", 6.3], ["2026-10", 6.3], ["2026-11", 5.7]],
+  cppi_m: [["2025-11", 0.3], ["2025-12", 0.5], ["2026-01", 0.8], ["2026-02", 0.3], ["2026-03", 0.3], ["2026-04", 0.7], ["2026-05", 0], ["2026-06", 0.4], ["2026-07", 0.3], ["2026-08", 0.2], ["2026-09", 0.8], ["2026-10", 0], ["2026-11", 0.4]],
+  cppi_y: [["2025-11", 3.2], ["2025-12", 3.4], ["2026-01", 3.7], ["2026-02", 3.8], ["2026-03", 3.9], ["2026-04", 4.9], ["2026-05", 4.5], ["2026-06", 4.8], ["2026-07", 4.4], ["2026-08", 4.7], ["2026-09", 5.1], ["2026-10", 4.7], ["2026-11", 4.9]],
+  ahe_y: [["2025-11", 3.9], ["2025-12", 3.7], ["2026-01", 3.7], ["2026-02", 3.7], ["2026-03", 3.4], ["2026-04", 3.6], ["2026-05", 3.3], ["2026-06", 3.4], ["2026-07", 3.2], ["2026-08", 3.1], ["2026-09", 3.2], ["2026-10", 3.2], ["2026-11", 3]],
+  ahe_m: [["2025-11", 0.4], ["2025-12", 0.1], ["2026-01", 0.4], ["2026-02", 0.3], ["2026-03", 0.2], ["2026-04", 0.2], ["2026-05", 0.2], ["2026-06", 0.3], ["2026-07", 0.1], ["2026-08", 0.3], ["2026-09", 0.3], ["2026-10", 0.4], ["2026-11", 0.2]],
+  nfp: [["2025-11", 41], ["2025-12", -17], ["2026-01", 160], ["2026-02", -156], ["2026-03", 214], ["2026-04", 148], ["2026-05", 63], ["2026-06", 31], ["2026-07", -10], ["2026-08", 186], ["2026-09", 3], ["2026-10", 144], ["2026-11", -6]],
+  unemp: [["2025-11", 4.5], ["2025-12", 4.4], ["2026-01", 4.3], ["2026-02", 4.4], ["2026-03", 4.3], ["2026-04", 4.3], ["2026-05", 4.3], ["2026-06", 4.2], ["2026-07", 4.1], ["2026-08", 4.1], ["2026-09", 4.2], ["2026-10", 4.1], ["2026-11", 4]],
+  gdp: [["2024-Q4", 2.4], ["2025-Q1", 0.1], ["2025-Q2", 4], ["2025-Q3", 3.9], ["2025-Q4", 0.2], ["2026-Q1", 2.5], ["2026-Q2", 2.2], ["2026-Q3", 4.3]],
+  claims: [["2025-12-13", 224], ["2025-12-20", 215], ["2025-12-27", 203], ["2026-01-03", 207], ["2026-01-10", 201], ["2026-01-17", 210], ["2026-01-24", 211], ["2026-01-31", 230], ["2026-02-07", 230], ["2026-02-14", 208], ["2026-02-21", 211], ["2026-02-28", 214], ["2026-03-07", 213], ["2026-03-14", 205], ["2026-03-21", 211], ["2026-03-28", 203], ["2026-04-04", 218], ["2026-04-11", 208], ["2026-04-18", 215], ["2026-04-25", 190], ["2026-05-02", 199], ["2026-05-09", 212], ["2026-05-16", 210], ["2026-05-23", 212], ["2026-05-30", 225], ["2026-06-06", 230], ["2026-06-13", 227], ["2026-06-20", 216], ["2026-06-27", 217], ["2026-07-04", 217], ["2026-07-11", 209], ["2026-07-18", 189], ["2026-07-25", 198], ["2026-08-01", 200], ["2026-08-08", 212], ["2026-08-15", 207], ["2026-08-22", 204], ["2026-08-29", 207], ["2026-09-05", 207], ["2026-09-12", 198], ["2026-09-19", 198], ["2026-09-26", 199], ["2026-10-03", 198], ["2026-10-10", 200], ["2026-10-17", 195], ["2026-10-24", 195], ["2026-10-31", 191], ["2026-11-07", 202], ["2026-11-14", 202], ["2026-11-21", 191], ["2026-11-28", 181], ["2026-12-05", 195], ["2026-12-12", 181]],
+  retail: [["2025-11", 0.6], ["2025-12", 0.2], ["2026-01", -0.6], ["2026-02", 0.9], ["2026-03", 1.7], ["2026-04", 0.6], ["2026-05", 1], ["2026-06", 0.2], ["2026-07", -0.4], ["2026-08", 1.5], ["2026-09", 0.8], ["2026-10", 0.3], ["2026-11", 0]],
+  control: [["2025-11", 0], ["2025-12", 0.4], ["2026-01", -0.5], ["2026-02", 0.8], ["2026-03", 0.9], ["2026-04", 0.3], ["2026-05", 0.9], ["2026-06", 0.2], ["2026-07", -0.2], ["2026-08", 1.6], ["2026-09", 0.6], ["2026-10", 0.4], ["2026-11", 0.7]],
+  ismm: [["2025-11", 48.2], ["2025-12", 47.9], ["2026-01", 52.6], ["2026-02", 52.4], ["2026-03", 52.7], ["2026-04", 52.7], ["2026-05", 54], ["2026-06", 53.3], ["2026-07", 55.6], ["2026-08", 54.6], ["2026-09", 54.5], ["2026-10", 55.5], ["2026-11", 55.4]],
+  isms: [["2025-12", 53.8], ["2026-01", 53.8], ["2026-02", 56.1], ["2026-03", 54], ["2026-04", 53.6], ["2026-05", 54.5], ["2026-06", 54], ["2026-07", 54.1], ["2026-08", 55.4], ["2026-09", 54.9], ["2026-10", 54.5], ["2026-11", 55.8]],
+};
+// The last key reports known when this page was made, so every key report shows even when a brief leaves an older one out.
+const ECON_LAST = [
+  {"name":"Initial jobless claims","period":"Wk Dec 12","date":"Dec 17","actual":"181K","expected":"195K","prior":"195K (rev)","kind":"labor","res":"beat","iso":"2026-12-17"},
+  {"name":"Retail sales control group m/m","period":"Nov","date":"Dec 16","actual":"+0.7%","expected":"+0.4%","prior":"+0.6%","kind":"cons","res":"beat","iso":"2026-12-16"},
+  {"name":"Retail sales m/m","period":"Nov","date":"Dec 16","actual":"0.0%","expected":"0.0%","prior":"+0.3% (rev)","kind":"cons","res":"inline","iso":"2026-12-16"},
+  {"name":"Core PPI (ex food & energy) m/m","period":"Nov","date":"Dec 15","actual":"+0.4%","expected":"+0.2%","prior":"+0.3%","kind":"infl","res":"hot","iso":"2026-12-15"},
+  {"name":"PPI final demand y/y","period":"Nov","date":"Dec 15","actual":"5.7%","expected":"5.9%","prior":"6.3% (rev)","kind":"infl","res":"cool","iso":"2026-12-15"},
+  {"name":"PPI final demand m/m","period":"Nov","date":"Dec 15","actual":"-0.1%","expected":"-0.2%","prior":"+0.3%","kind":"infl","res":"hot","iso":"2026-12-15"},
+  {"name":"Core CPI y/y","period":"Nov","date":"Dec 10","actual":"2.9%","expected":"2.9%","prior":"2.6% (Sep)","kind":"infl","res":"inline","iso":"2026-12-10"},
+  {"name":"Core CPI m/m","period":"Nov","date":"Dec 10","actual":"+0.2%","expected":"+0.2%","prior":"+0.3%","kind":"infl","res":"inline","iso":"2026-12-10"},
+  {"name":"CPI y/y","period":"Nov","date":"Dec 10","actual":"3.7%","expected":"3.7%","prior":"3.7% (Sep)","kind":"infl","res":"inline","iso":"2026-12-10"},
+  {"name":"CPI m/m","period":"Nov","date":"Dec 10","actual":"-0.1%","expected":"-0.1%","prior":"+0.4%","kind":"infl","res":"inline","iso":"2026-12-10"},
+  {"name":"Avg hourly earnings y/y","period":"Nov","date":"Dec 4","actual":"3.0%","expected":"3.0%","prior":"—","kind":"labor","res":"inline","iso":"2026-12-04"},
+  {"name":"Unemployment rate","period":"Nov","date":"Dec 4","actual":"4.0%","expected":"4.1%","prior":"—","kind":"labor","res":"cool","iso":"2026-12-04"},
+  {"name":"Nonfarm payrolls","period":"Nov","date":"Dec 4","actual":"-6K","expected":"+90K","prior":"+144K (rev)","kind":"labor","res":"miss","iso":"2026-12-04"},
+  {"name":"ISM services PMI","period":"Nov","date":"Dec 3","actual":"55.8","expected":"54.5","prior":"54.5","kind":"growth","res":"beat","iso":"2026-12-03"},
+  {"name":"ISM manufacturing PMI","period":"Nov","date":"Dec 1","actual":"55.4","expected":"55.0","prior":"55.5","kind":"mfg","res":"beat","iso":"2026-12-01"},
+  {"name":"Core PCE y/y","period":"Oct","date":"Nov 25","actual":"3.3%","expected":"3.2%","prior":"3.1%","kind":"infl","res":"hot","iso":"2026-11-25"},
+  {"name":"PCE price index y/y","period":"Oct","date":"Nov 25","actual":"3.8%","expected":"3.8%","prior":"3.7%","kind":"infl","res":"inline","iso":"2026-11-25"},
+  {"name":"Real GDP Q3 (2nd est, annualized)","period":"Q3","date":"Nov 25","actual":"4.3%","expected":"—","prior":"3.4% (advance)","kind":"growth","res":"beat","iso":"2026-11-25"},
+];
+// The key reports shown in the Economy section (user choice: only these). parts = the numbers inside each one; the first part found is the number in the table row.
+const ECON_GROUPS = [
+  {id: 'cpi', name: 'CPI inflation', re: /\bCPI\b|consumer prices/i, parts: ['cpi_y', 'cpi_m', 'ccpi_y', 'ccpi_m'], charts: ['cpi_y', 'ccpi_y'],
+    what: 'The main inflation report. It tracks what people pay for everyday things like food, gas, rent and clothes. "Core" leaves out food and energy, because those jump around.',
+    why: 'Inflation drives what the Fed does with interest rates. High rates hurt growth stocks most, so this is one of the biggest days of the month for the Nasdaq.',
+    up: 'the Fed is more likely to raise rates, which is hard on tech stocks', down: 'there is less pressure on the Fed, which usually helps tech stocks', goal: 2,
+    key: '2026-11', inside: 'Energy prices fell 4.6% in the month and gas fell 8.6%, which pulled the total down. Food rose 0.5% and housing costs rose 0.4%, so daily costs are still going up. Gas still costs 22% more than a year ago.'},
+  {id: 'pce', name: 'PCE inflation', re: /\bPCE\b/, parts: ['cpce_y', 'cpce_m', 'pce_y', 'pce_m'], charts: ['cpce_y', 'pce_y'],
+    what: "The Fed's favorite inflation report. It covers more kinds of spending than CPI and adjusts when people switch to cheaper things. The row shows core, without food and energy.",
+    why: 'The Fed sets its 2% goal on this report, so it shows how far the Fed still has to go.',
+    up: 'the Fed has more reason to raise rates or keep them high', down: 'the Fed has more room to stop raising rates', goal: 2,
+    key: '2026-10', inside: 'Core prices rose 0.3% in the month, the third month in a row at that speed. A 0.3% rise every month adds up to well over 3% a year, so it has to slow down to get back to 2%.'},
+  {id: 'ppi', name: 'PPI (business prices)', re: /\bPPI\b|producer prices/i, parts: ['ppi_y', 'ppi_m', 'cppi_y', 'cppi_m'], charts: ['ppi_y', 'cppi_y'],
+    what: 'Prices that businesses get for what they sell, before it reaches the store. It is an early look at costs that may be passed on to shoppers.',
+    why: 'Some of its numbers feed into PCE, the report the Fed cares about most. Higher costs can also cut into company profits.',
+    up: 'store prices may rise next, which keeps the Fed on guard', down: 'inflation may cool in the months ahead',
+    key: '2026-11', inside: 'Energy prices fell 6.8%, which pulled the total down. Without food and energy, prices rose 0.4%, twice what was expected, so the costs underneath are still going up.'},
+  {id: 'jobs', name: 'Jobs report', re: /payroll|hourly (earnings|pay)|\bjobs report/i, parts: ['nfp', 'ahe_y', 'ahe_m'], charts: ['nfp', 'ahe_y'],
+    what: 'How many jobs the country added or lost in the month, not counting farms, plus how fast pay is growing.',
+    why: 'Jobs give people money to spend. The Fed watches this as closely as inflation, so it moves the whole market.',
+    up: 'the economy is strong, but the Fed has less reason to lower rates', down: 'the economy may be weakening, though it takes pressure off rates',
+    key: '2026-11', inside: 'September and October were also cut by a total of 78K jobs, so hiring was weaker than it first looked. Pay grew 3.0% in a year, the slowest of the past year, which helps inflation but leaves people with less to spend.'},
+  {id: 'unemp', name: 'Unemployment rate', re: /unemployment/i, parts: ['unemp'], charts: ['unemp'],
+    what: 'The share of people who want a job and are looking, but do not have one.',
+    why: 'A rate that climbs quickly is a classic recession warning. A low, steady rate means most people still have a paycheck.',
+    up: 'more people are out of work and spending may drop', down: 'the job market is tight, which supports spending but can push pay and prices up',
+    key: '2026-11', inside: 'It fell even though jobs were lost, because fewer people were working or looking for work. That makes the drop less of a good sign than it seems.'},
+  {id: 'claims', name: 'Jobless claims', re: /\bclaims\b/i, parts: ['claims'], charts: ['claims'],
+    what: 'How many people filed for unemployment benefits for the first time last week. It normally comes out every Thursday.',
+    why: 'It is the fastest sign of layoffs, weeks ahead of the monthly jobs report. One week can jump around, especially near holidays, so the direction matters more.',
+    up: 'layoffs are growing, an early warning for the economy', down: 'companies are holding on to their workers'},
+  {id: 'retail', name: 'Retail sales', re: /retail sales|control group/i, parts: ['retail', 'control', 'retailx'], charts: ['retail', 'control'],
+    what: 'How much people spent in stores, online and at restaurants. The "control group" leaves out cars, gas, building supplies and restaurants, and it feeds into GDP. The numbers are not adjusted for inflation.',
+    why: 'Shoppers drive about two thirds of the economy. It matters directly for companies such as Amazon, Costco and Tesla.',
+    up: 'people are still spending, which supports company sales', down: 'shoppers are pulling back, a warning for company sales',
+    key: '2026-11', inside: 'The total was flat mostly because gas got cheaper: sales at gas stations fell 5.3%. The control group rose 0.7%, so people kept spending on other things.'},
+  {id: 'gdp', name: 'GDP growth', re: /\bGDP\b/, parts: ['gdp'], charts: ['gdp'],
+    what: 'The total value of everything the country makes and does, and how fast it grew after inflation, as a yearly pace. Each quarter is reported three times as better data comes in.',
+    why: 'It is the big-picture score for the economy. Around 2% is normal. Two shrinking quarters in a row make people talk about a recession.',
+    up: 'company sales have room to grow, but the Fed may keep rates high', down: 'the economy is slowing, which can hurt profits',
+    key: '2026-Q3', inside: 'Investment, consumer spending and government spending all grew. Exports fell, which took some away.'},
+  {id: 'isms', name: 'ISM services', re: /ISM services/i, parts: ['isms'], charts: ['isms'],
+    what: 'A monthly survey of service companies such as restaurants, banks, hospitals and software. Above 50 means business is growing, below 50 means it is shrinking.',
+    why: 'Services are most of the US economy, and this comes out just days after the month ends.',
+    up: 'the biggest part of the economy is speeding up', down: 'the biggest part of the economy is slowing',
+    key: '2026-11', inside: 'New orders jumped to 61.9 and business activity rose to 59.4, so demand is strong. Hiring slipped to 48.9, which means companies cut jobs. The price part eased to 68.5, but costs are still rising fast.'},
+  {id: 'ismm', name: 'ISM manufacturing', re: /ISM manufacturing/i, parts: ['ismm', 'ismp'], charts: ['ismm'],
+    what: 'A monthly survey of factory managers about orders, output and hiring. Above 50 means factories are growing, below 50 means they are shrinking.',
+    why: 'Factories often turn before the rest of the economy. Orders for computers and electronics also say something about chip stocks.',
+    up: 'factories are busier, a good sign for the economy', down: 'factories are slowing, often an early warning',
+    key: '2026-11', inside: 'New orders rose to 56.9 and hiring improved to 54.2. Output slowed to 54.8 from 59.0. Costs rose more slowly, with the price part down to 70.2 from 75.2.'},
+];
+const ECON_LABEL = {cpi_y: 'All prices, past year', cpi_m: 'All prices, past month', ccpi_y: 'Core, past year', ccpi_m: 'Core, past month', pce_y: 'All prices, past year', pce_m: 'All prices, past month', cpce_y: 'Core, past year', cpce_m: 'Core, past month', ppi_y: 'All prices, past year', ppi_m: 'All prices, past month', cppi_y: 'Core, past year', cppi_m: 'Core, past month',
+  nfp: 'Jobs added', ahe_y: 'Hourly pay, past year', ahe_m: 'Hourly pay, past month', unemp: 'Unemployment rate', claims: 'New claims', retail: 'All sales, past month', control: 'Control group, past month', retailx: 'Without cars, past month', gdp: 'Growth, yearly pace', isms: 'Services index', ismm: 'Factory index', ismp: 'Factory costs'};
+// [id, name test, unit, decimals, better = 1 higher / -1 lower, kind: c = monthly change, l = level, dividing line]
+const ECON_INFO = [
+  ['ccpi_y', /(core cpi|cpi core|cpi ex).*y\/y/i, '%', 1, -1, 'l'], ['ccpi_m', /core cpi|cpi core|cpi ex/i, '%', 1, -1, 'c'], ['cpi_y', /\bcpi\b.*y\/y/i, '%', 1, -1, 'l'], ['cpi_m', /\bcpi\b/i, '%', 1, -1, 'c'],
+  ['cpce_y', /core pce.*y\/y/i, '%', 1, -1, 'l'], ['cpce_m', /core pce/i, '%', 1, -1, 'c'], ['pce_y', /\bpce\b.*y\/y/i, '%', 1, -1, 'l'], ['pce_m', /\bpce\b/i, '%', 1, -1, 'c'],
+  ['cppi_y', /(core ppi|ppi (core|ex)).*y\/y/i, '%', 1, -1, 'l'], ['cppi_m', /core ppi|ppi (core|ex)/i, '%', 1, -1, 'c'], ['ppi_y', /\bppi\b.*y\/y/i, '%', 1, -1, 'l'], ['ppi_m', /\bppi\b/i, '%', 1, -1, 'c'],
+  ['nfp', /^(?!.*(adp|private|revision|manufacturing)).*payrolls/i, 'K', 0, 1, 'l', 0], ['unemp', /^(?!.*u-?6).*unemployment rate/i, '%', 1, -1, 'l'],
+  ['ahe_y', /hourly earnings.*y\/y/i, '%', 1, -1, 'l'], ['ahe_m', /hourly earnings/i, '%', 1, -1, 'c'],
+  ['claims', /^(?!.*(continuing|continued|average|avg)).*(initial.*claims|jobless claims)/i, 'K', 0, -1, 'l'],
+  ['control', /retail.*control/i, '%', 1, 1, 'c'], ['retailx', /retail.*\bex\b/i, '%', 1, 1, 'c'], ['retail', /retail sales/i, '%', 1, 1, 'c'],
+  ['gdp', /^(?!.*(gdpnow|price|deflator|nowcast)).*\bgdp\b/i, '%', 1, 1, 'l', 0],
+  ['ismp', /ism man.*prices|ism prices/i, '', 1, -1, 'l', 50], ['isms', /^(?!.*(prices|employment|orders|activity)).*ism serv/i, '', 1, 1, 'l', 50], ['ismm', /^(?!.*(prices|employment|orders|production)).*ism man/i, '', 1, 1, 'l', 50],
+];
+const econInfo = name => ECON_INFO.find(x => x[1].test(name || ''));
+const MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function econNum(v, u) {   // "1.191M", "-$361.4B", "181K", "+0.3% (rev)" in the unit of that report
+  const m = /^[^\d+\-]*([+-]?)\s*\$?\s*(\d[\d,]*\.?\d*)\s*([KMBT%]?)/.exec(String(v || '').replace(/[−–]/g, '-').trim()); if (!m) return NaN;
+  let x = parseFloat(m[2].replace(/,/g, '')) * (m[1] === '-' ? -1 : 1);
+  if (u === 'K' && m[3] === 'M') x *= 1000; if (u === 'M' && m[3] === 'K') x /= 1000; return x;
+}
+function econShow(x, i) { const u = i[2], s = Math.abs(x).toFixed(i[3]), neg = x < 0 && +s !== 0; return u === '$B' ? `${neg ? '−' : ''}$${s}B` : `${neg ? '−' : (i[5] === 'c' || i[0] === 'nfp') && +s ? '+' : ''}${s}${u}`; }
+function econKey(period, iso) {   // "Nov", "Wk Dec 12", "Q3" + release day -> a key that sorts by time
+  const p = String(period || ''), q = /Q([1-4])/i.exec(p), m = /(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?(?:\s+(\d{1,2})(?!\d))?/i.exec(p); let y = +iso.slice(0, 4);
+  if (q) { if (+q[1] * 3 > +iso.slice(5, 7)) y--; return `${y}-Q${q[1]}`; }
+  if (m) { const n = MON3.findIndex(x => x.toLowerCase() === m[1].toLowerCase()) + 1; if (n > +iso.slice(5, 7)) y--; return `${y}-${String(n).padStart(2, '0')}${m[2] ? '-' + m[2].padStart(2, '0') : ''}`; }
+  return iso;
+}
+const econKeyName = k => { const q = /Q\d/.exec(k), p = k.split('-'); return q ? q[0] : MON3[+p[1] - 1] + (p[2] ? ' ' + +p[2] : ''); };
+function econSeen(E) {   // remember every reading a brief has shown, so the trend keeps growing
+  const M = load('econSeen', {}), today = etDate();
+  for (const i of (E && E.items) || []) { const f = econInfo(i.name), iso = isoOf(i.date); if (!f || !iso) continue; const v = econNum(i.actual, f[2]); if (!fin(v)) continue; const k = f[0] + '|' + econKey(i.period, iso); if (!M[k] || M[k][0] <= iso) M[k] = [iso, v]; }
+  for (const k in M) if (Date.parse(today) - Date.parse(M[k][0]) > 400 * 864e5) delete M[k];
+  store('econSeen', M); return M;
+}
+function econHist(it, M) {   // [[key, value]...] about one year (two for quarters), oldest first, ending with this report
+  const f = it.f || econInfo(it.name), now = econKey(it.period, it.iso || isoOf(it.date)), H = new Map(ECON_HIST[f[0]] || []);
+  for (const k in M) { const [id, key] = k.split('|'); if (id === f[0] && (!H.has(key) || M[k][0] > ECON_HIST_DAY)) H.set(key, M[k][1]); }
+  const v = econNum(it.actual, f[2]); if (fin(v)) H.set(now, v);
+  const q = /Q/.test(now), from = q ? '' : `${+now.slice(0, 4) - 1}${now.slice(4)}`;
+  return [...H].filter(x => x[0] <= now && x[0] >= from).sort((a, b) => a[0] < b[0] ? -1 : 1).slice(q ? -8 : -53);
+}
+function econTrend(h, i) {   // [word, class, sentence]
+  const v = h.map(x => x[1]), n = v.length, last = v[n - 1], S1 = x => econShow(x, i), nm = k => k === '0' ? 'last time' : econKeyName(h[k][0]), gap = h.some((x, k) => k && /^\d{4}-\d\d$/.test(x[0]) && /^\d{4}-\d\d$/.test(h[k - 1][0]) && (+x[0].slice(0, 4) * 12 + +x[0].slice(5)) - (+h[k - 1][0].slice(0, 4) * 12 + +h[k - 1][0].slice(5)) > 1), unit = gap ? 'readings' : /-Q/.test(h[n - 1][0]) ? 'quarters' : /-\d\d-\d\d$/.test(h[n - 1][0]) ? 'weeks' : 'months';
+  if (n < 2) return ['New', 'd', 'This is the first reading saved here. The trend fills in as new reports come out.'];
+  const good = d => !i[4] || !d ? 'y' : d * i[4] > 0 ? 'g' : 'r', avg = a => a.reduce((x, y) => x + y, 0) / a.length, rng = Math.max(...v) - Math.min(...v) || 1, side = i[4] ? (d => d * i[4] > 0 ? ' That is the direction you want to see.' : ' That is not the direction you want to see.') : () => '';
+  const before = h[n - 2][0] === '0' ? 'the time before' : econKeyName(h[n - 2][0]);
+  if (n < 4) { const d = n > 2 && Math.abs(last - v[n - 2]) < rng * 0.2 ? 0 : Math.sign(+last.toFixed(i[3]) - +v[n - 2].toFixed(i[3])); return [d > 0 ? 'Up' : d < 0 ? 'Down' : 'Flat', good(d), d ? `${d > 0 ? 'Up' : 'Down'} from ${S1(v[n - 2])} in ${before}.${side(d)} Only ${n} readings are saved so far, so it is early to call a trend.`.replace('in the time', 'the time') : `Little or no change from ${S1(v[n - 2])} in ${before}. Only ${n} readings are saved so far, so it is early to call a trend.`.replace('in the time', 'the time')]; }
+  if (i[5] === 'c') {   // monthly changes jump around: compare the last 3 with the ones before
+    const a = avg(v.slice(-3)), b = avg(v.slice(0, -3)), d = Math.abs(a - b) < 0.1 ? 0 : Math.sign(a - b), f = x => econShow(x, [...i.slice(0, 3), Math.max(i[3], 1), ...i.slice(4)]);
+    return [d > 0 ? 'Speeding up' : d < 0 ? 'Slowing' : 'Steady', good(d), `The last 3 ${unit} averaged ${f(a)}, ${d ? (d > 0 ? 'up' : 'down') + ' from' : 'about the same as'} ${f(b)} in the ${n - 3 === 1 ? 'month' : n - 3 + ' ' + unit} before.${d ? side(d) : ''}`];
+  }
+  let run = 0; const dir = Math.sign(last - v[n - 2]); for (let k = n - 1; k > 0 && dir && Math.sign(v[k] - v[k - 1]) === dir; k--) run++;
+  if (run >= 2) return [dir > 0 ? 'Rising' : 'Falling', good(dir), `${dir > 0 ? 'Up' : 'Down'} ${run} ${unit} in a row, from ${S1(v[n - 1 - run])} in ${econKeyName(h[n - 1 - run][0])} to ${S1(last)}.${side(dir)}`];
+  const a = avg(v.slice(0, -1)), d = Math.abs(last - a) < rng * 0.2 ? 0 : Math.sign(last - a);
+  return [d > 0 ? 'Up, but uneven' : d < 0 ? 'Down, but uneven' : 'Sideways', good(d), d ? `It moves up and down, but ${S1(last)} is ${d > 0 ? 'above' : 'below'} its average of ${S1(a)} over the ${n - 1} ${unit} before.${side(d)}` : `It has moved between ${S1(Math.min(...v))} and ${S1(Math.max(...v))} over the last ${n} ${unit} without a clear direction.`];
+}
+function econYear(h, i) {   // the past year in one or two sentences
+  if (h.length < 6) return '';
+  const v = h.map(x => x[1]), n = v.length, last = v[n - 1], S1 = x => econShow(x, i), hi = Math.max(...v), lo = Math.min(...v), q = /Q/.test(h[0][0]), at = x => { const k = h[v.lastIndexOf(x)][0]; return econKeyName(k) + (q ? ' ' + k.slice(0, 4) : ''); };
+  const all = v.reduce((x, y) => x + y, 0) / n;
+  const spot = last === hi ? `This is the highest in ${q ? 'two years' : 'the past year'}.` : last === lo ? `This is the lowest in ${q ? 'two years' : 'the past year'}.` : `The high was ${S1(hi)} (${at(hi)}) and the low was ${S1(lo)} (${at(lo)}).`;
+  if (i[5] === 'c' || i[0] === 'nfp' || q) return `It averaged ${S1(all)} ${q ? 'over two years' : 'a month'}. ${spot}`;
+  const d = +(last - v[0]).toFixed(i[3]), from = `${econKeyName(h[0][0])}${h[0][0].length > 7 ? ',' : ''} ${h[0][0].slice(0, 4)}`;
+  return `${d ? `${d > 0 ? 'Up' : 'Down'} from ${S1(v[0])} in ${from} to ${S1(last)} now, ${d * i[4] > 0 ? 'better' : 'worse'} than a year ago` : `${S1(last)} now, the same as in ${from}`}. ${spot}`;
+}
+function econBars(h, i) {
+  if (h.length < 2) return '';
+  const v = h.map(x => x[1]), n = h.length, many = n > 14, mn = Math.min(...v), mx = Math.max(...v), z = mn < 0 || i[5] === 'c' || i[6] === 0, lo = z ? Math.min(0, mn) : mn - (mx - mn || 1) * 0.35, hi = z ? Math.max(0, mx) : mx, H = 54, y = x => (hi - x) / (hi - lo || 1) * H, base = z ? y(0) : H, W = many ? 11 : 46, w = many ? 8 : 26, P = many ? 20 : 0;
+  return `<svg class="ecb" width="${n * W + P * 2}" height="${H + 34}" role="img" aria-label="${esc(h.map(x => `${econKeyName(x[0])} ${econShow(x[1], i)}`).join(', '))}">${h.map((x, k) => {
+    const t = y(x[1]), top = Math.min(t, base), ht = Math.max(2, Math.abs(t - base)), on = k === n - 1, cx = P + k * W + W / 2, name = econKeyName(x[0]);
+    const val = !many || on || (k === v.indexOf(mx) || k === v.indexOf(mn)) && k < n - 4, mon = !many || k < n - 1 && +x[0].slice(8) <= 7;
+    return `<g><title>${esc(name)}: ${econShow(x[1], i)}</title>${val ? `<text x="${cx}" y="${top + 11}" class="${on ? 'on' : ''}">${econShow(x[1], i)}</text>` : ''}<rect x="${cx - w / 2}" y="${top + 15}" width="${w}" height="${ht}" rx="${many ? 1 : 2}" class="${on ? 'on' : ''}"/>${mon ? `<text x="${cx}" y="${H + 31}" class="k">${/Q/.test(x[0]) ? `${name} '${x[0].slice(2, 4)}` : name.split(' ')[0]}</text>` : ''}</g>`; }).join('')}</svg>`;
+}
+function econSpark(h) {   // tiny line of the past year for the table row
+  if (h.length < 2) return ''; const v = h.map(x => x[1]), lo = Math.min(...v), hi = Math.max(...v), X = k => 3 + k * 78 / (v.length - 1), Y = x => 3 + (hi - x) / (hi - lo || 1) * 12;
+  return `<svg class="mspark" width="84" height="18" aria-hidden="true"><polyline points="${v.map((x, k) => X(k).toFixed(1) + ',' + Y(x).toFixed(1)).join(' ')}" fill="none" stroke="#6f86a6" stroke-width="1.5"/><circle cx="${X(v.length - 1)}" cy="${Y(v[v.length - 1])}" r="2.5" fill="#7db4ff"/></svg>`;
+}
+const CLICK_NOTE = '<span class="clk">▸ click any row for more details</span>';
+const econOpen = new Set();   // reports the user opened stay open when the brief refreshes
+const NYSE_CLOSED = ['2026-12-25', '2027-01-01', '2027-01-18', '2027-02-15', '2027-03-26', '2027-05-31', '2027-06-18', '2027-07-05', '2027-09-06', '2027-11-25', '2027-12-24'];
+function econSince() {   // first of the last 3 trading days: reports since then get a NEW tag
+  let t = Date.parse(etDate() + 'T12:00:00Z'), n = 0;
+  for (;;) { const d = new Date(t), iso = d.toISOString().slice(0, 10); if (d.getUTCDay() % 6 && !NYSE_CLOSED.includes(iso) && ++n === 3) return iso; t -= 864e5; }
+}
+function econGroups(E) {   // the newest numbers for each key report; a report the brief leaves out keeps its last known numbers
+  const K = new Map(ECON_LAST.map(i => [econInfo(i.name)[0], i])), put = i => { const f = econInfo(i.name); if (!f || !i.iso || !fin(econNum(i.actual, f[2]))) return; const o = K.get(f[0]); if (!o || i.iso >= o.iso) K.set(f[0], i); };
+  for (const i of load('econLast', [])) put(i);
+  for (const i of ((E && E.items) || []).map(i => ({...i, iso: isoOf(i.date)})).sort((a, b) => a.iso < b.iso ? -1 : 1)) put(i);
+  store('econLast', [...K.values()]);
+  return ECON_GROUPS.map(g => { const all = g.parts.map(id => K.get(id)).filter(Boolean), iso = all.map(i => i.iso).sort().pop(); return {g, iso, its: all.filter(i => i.iso === iso)}; }).filter(x => x.its.length).sort((a, b) => a.iso < b.iso ? 1 : a.iso > b.iso ? -1 : 0);
+}
+function econVerdict(it) {   // 1 good, -1 bad, 0 as expected, from the numbers; the brief's word decides when no forecast is known
+  const i = econInfo(it.name), a = econNum(it.actual, i[2]), e = econNum(it.expected, i[2]);
+  if (it.res === 'inline') return 0;
+  return fin(a) && fin(e) ? Math.sign(+(a - e).toFixed(4)) * i[4] : ({beat: 1, cool: 1, miss: -1, hot: -1}[it.res] || 0);
+}
+const econChip = c => `<span class="mb-chip ${{g: 'mb-bull', r: 'mb-bear'}[c] || 'mb-neutral'}">${{g: 'Good', r: 'Bad', y: 'Mixed', d: 'As expected'}[c]}</span>`;
+const econMark = its => { const v = its.map(econVerdict), up = v.includes(1), dn = v.includes(-1); return up && dn ? 'y' : up ? 'g' : dn ? 'r' : 'd'; };
+function econInside(x, key) {   // the story behind the number: the saved note for this report, else what the morning brief says about it
+  if (x.g.key === key) return x.g.inside;
+  const N = load('econNotes', {}), id = x.g.id + '|' + key, T = ((S.brief || {}).econ || {}).takeaways || [];
+  const l = T.flatMap(t => String(t).replace(/^[A-Z][\w /&-]{2,28}:\s+/, '').split(/(?<=[a-z\d%)])(?:\.\s+(?=[A-Z])|;\s+)/)).filter(s => x.g.re.test(s)).slice(0, 2).map(s => { s = s.trim().replace(/[.;]?$/, '.'); return s[0].toUpperCase() + s.slice(1); });
+  if (l.length) { N[id] = l.join(' '); for (const k of Object.keys(N).slice(0, -30)) delete N[k]; store('econNotes', N); }
+  return N[id] || '';
+}
+function econNext(g) {   // next date of this report on the brief's calendar
+  const today = Date.parse(etDate()), days = ((((S.brief || {}).econ || {}).calendar || {}).days) || [];
+  for (const o of days) {
+    const m = /([A-Z][a-z]{2}) (\d{1,2})$/.exec(String(o.day).trim()); if (!m || !(Date.parse(`${m[1]} ${m[2]}, ${etDate().slice(0, 4)} UTC`) >= today)) continue;
+    for (const e of o.events || []) { const f = econInfo(String(e[1]).replace(/\(.*/, '')); if (f && e.length < 4 && g.parts.includes(f[0]) && !/weekly|redbook/i.test(e[1])) return `${o.day}${/^\d/.test(e[0]) ? ', ' + e[0] + ' ET' : ''}`; }
+  }
+  return '';
+}
+function econBox(x) {
+  const {g, its} = x, M = econSeen((S.brief && S.brief.econ) || {}), it = its[0], i = econInfo(it.name), h = econHist(it, M), t = econTrend(h, i), a = econNum(it.actual, i[2]), e = econNum(it.expected, i[2]), sh = v => econShow(v, i), p = h[h.length - 2], key = econKey(it.period, it.iso), lab = id => ECON_LABEL[id] || id, hot = i[4] < 0, q = /Q/.test(key);
+  const line = i[6] === 50 ? (a > 50 ? ' Above 50 means it is growing.' : a < 50 ? ' Below 50 means it is shrinking.' : '') : g.goal && i[5] === 'l' ? (a > g.goal + 0.05 ? ` The Fed wants ${g.goal}%, so it is ${(a - g.goal).toFixed(1)} points too high.` : ` That meets the Fed's ${g.goal}% goal.`) : '';
+  const happened = `${its.length > 1 ? lab(i[0]) + ': ' : ''}${sh(a)}${fin(e) ? (a === e ? ', exactly what was expected' : `, ${a > e ? 'higher' : 'lower'} than the ${sh(e)} expected`) : ''}.${p ? ` The time before (${econKeyName(p[0])}) it was ${sh(p[1])}.` : ''}${line}`;
+  const year = g.charts.map(id => its.find(k => econInfo(k.name)[0] === id)).filter(Boolean).map(k => [econInfo(k.name), econHist(k, M)]).map(([f, H]) => [f, econYear(H, f)]).filter(k => k[1]);
+  const inside = i[0] === 'claims' && h.length > 8 ? `The average of the last 4 weeks is ${sh(h.slice(-4).reduce((s, y) => s + y[1], 0) / 4)}, against ${sh(h.slice(-8, -4).reduce((s, y) => s + y[1], 0) / 4)} in the 4 weeks before. The average smooths out weeks that jump around.` : econInside(x, key), next = econNext(g), chart = H => /Q/.test(H[0][0]) ? 'last two years' : H.length > 14 ? 'last 12 months, by week' : 'last 12 months';
+  const rows = its.map(k => {
+    const f = econInfo(k.name), H = econHist(k, M), now = H[H.length - 1][0], yr = `${+now.slice(0, 4) - 1}${now.slice(4)}`, ago = f[0] === 'claims' ? H.find(y => Math.abs(Date.parse(y[0]) - Date.parse(yr)) < 4 * 864e5) : H.find(y => y[0] === yr), v = econVerdict(k), n = econNum(k.expected, f[2]), pr = H[H.length - 2];
+    return `<tr><td class="l">${esc(lab(f[0]))}</td><td class="num"><b>${econShow(econNum(k.actual, f[2]), f)}</b></td><td class="num">${fin(n) ? econShow(n, f) : '—'}</td><td class="num d">${pr ? econShow(pr[1], f) : '—'}</td><td class="num d">${ago ? econShow(ago[1], f) : '—'}</td><td class="l ${v > 0 ? 'g' : v < 0 ? 'r' : 'd'}">${fin(n) || v ? (v > 0 ? 'Good' : v < 0 ? 'Bad' : 'As expected') : '—'}</td></tr>`; }).join('');
+  const charts = g.charts.map(id => { const k = its.find(y => econInfo(y.name)[0] === id), f = ECON_INFO.find(y => y[0] === id), H = k ? econHist(k, M) : econHist({name: '', iso: it.iso, period: it.period, f}, M); return H.length > 1 ? `<div><div class="ct">${esc(lab(id).replace(', past year', ', change from a year before').replace(', past month', ', change each month'))} · ${chart(H)}</div>${econBars(H, f)}</div>` : ''; }).join('');
+  return `<tr class="eb"><td colspan="8"><div class="mb-card"><div class="hd"><b>${esc(g.name)}</b>${econChip(econMark(its))}<span class="mb-why" style="margin-left:auto">${esc(it.period)} · released ${esc(it.date)}</span></div>
+    <ul class="mb-pts"><li><b>What it is:</b> ${esc(g.what)}</li><li><b>What happened:</b> ${happened}</li>${inside ? `<li><b>Behind the number:</b> ${esc(inside)}</li>` : ''}<li><b>Lately:</b> <b class="${t[1]}">${t[0]}</b> · ${t[2]}</li>${year.map(([f, s]) => `<li><b>${q ? 'Past two years' : 'Past year'}${year.length > 1 ? ` (${esc(lab(f[0]).split(',')[0].toLowerCase())})` : ''}:</b> ${s}</li>`).join('')}<li><b>Why it matters:</b> ${esc(g.why)}</li><li><b>What to watch:</b> If it keeps ${hot ? 'rising' : 'getting stronger'}, ${esc(g.up)}. If it keeps ${hot ? 'falling' : 'getting weaker'}, ${esc(g.down)}.</li>${next ? `<li><b>Next report:</b> ${esc(next)}</li>` : ''}</ul>
+    <table class="in2"><thead><tr><th class="l">NUMBER</th><th>NOW</th><th>EXPECTED</th><th>TIME BEFORE</th><th>YEAR AGO</th><th class="l">RESULT</th></tr></thead><tbody>${rows}</tbody></table><div class="ech">${charts}</div></div></td></tr>`;
+}
+function econToggle(e) {
+  const tr = e.target.closest && e.target.closest('tr.nc'); if (!tr || (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ')) return;
+  e.preventDefault(); const k = tr.dataset.nk, on = !econOpen.has(k);
+  if (on) { const x = econGroups((S.brief || {}).econ).find(o => o.g.id === k); if (!x) return; econOpen.add(k); tr.insertAdjacentHTML('afterend', econBox(x)); }
+  else { econOpen.delete(k); const n = tr.nextElementSibling; if (n && n.classList.contains('eb')) n.remove(); }
+  tr.setAttribute('aria-expanded', on); tr.querySelector('.ar').textContent = on ? '▼' : '▶';
+}
+document.addEventListener('click', econToggle); document.addEventListener('keydown', econToggle);
 function econFromBrief(E) {
-  let h = '';
-  if (E.items) h += bmore(`ECONOMY · ${E.asof || ''}`, `
-    <table><thead><tr><th>RELEASE</th><th class="l">PERIOD</th><th class="l">RELEASED</th><th>ACTUAL</th><th>EXPECTED</th><th>PRIOR</th><th class="l">RESULT</th></tr></thead><tbody>
-    ${newestFirst(E.items).map(i => `<tr><td>${esc(i.name)}</td><td class="l">${esc(i.period)}</td><td class="l">${esc(i.date)}</td><td class="num">${esc(i.actual)}</td><td class="num">${esc(i.expected)}</td><td class="num d">${esc(i.prior)}</td><td class="l">${bchip(i.res, i.res === 'inline' ? 'in line' : i.res)}</td></tr>`).join('')}</tbody></table>
-    `, true);
-  return h;
+  const M = econSeen(E), since = econSince();
+  return `<div class="econq"><table><thead><tr><th class="l">REPORT</th><th class="l">FOR</th><th class="l">RELEASED</th><th>ACTUAL</th><th>EXPECTED</th><th>TIME BEFORE</th><th class="l" style="padding-left:28px">PAST YEAR</th><th class="l">RESULT</th></tr></thead><tbody>
+    ${econGroups(E).map(x => {
+      const it = x.its[0], f = econInfo(it.name), h = econHist(it, M), t = econTrend(h, f), n = econNum(it.expected, f[2]), p = h[h.length - 2], on = econOpen.has(x.g.id);
+      return `<tr class="nc" data-nk="${x.g.id}" tabindex="0" aria-expanded="${on}"><td class="l"><span class="ar">${on ? '▼' : '▶'}</span>${esc(x.g.name)}${x.iso >= since ? '<span class="newt">NEW</span>' : ''}</td><td class="l">${esc(it.period)}</td><td class="l">${esc(it.date)}</td><td class="num">${econShow(econNum(it.actual, f[2]), f)}</td><td class="num">${fin(n) ? econShow(n, f) : '—'}</td><td class="num d">${p ? econShow(p[1], f) : '—'}</td><td class="l" style="padding-left:28px">${econSpark(h)}<span class="${t[1]}">${t[0]}</span></td><td class="l">${econChip(econMark(x.its))}</td></tr>${on ? econBox(x) : ''}`; }).join('')}</tbody></table></div>`;
 }
 function renderEcon() {
   const BE = S.brief && S.brief.econ;
   if (BE && BE.items) {
-    $('#sec-econ h2').textContent = 'ECONOMY · FROM THE MORNING BRIEF';
+    $('#sec-econ h2').innerHTML = 'ECONOMY · KEY REPORTS' + CLICK_NOTE;
     ext('econ', ''); status('econ', 'updates with the morning brief (5:30 and 8:35 AM ET)');
     body('econ').innerHTML = econFromBrief(BE);
     return;
@@ -1632,7 +1870,7 @@ function earnTable(list) {
   const day = iso => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', {month: 'short', day: 'numeric', timeZone: 'UTC'}), chip = {beat: 'up', miss: 'dn', mixed: 'mx', 'in line': 'mx'};
   return `<div class="earnq"><table><thead><tr><th class="l">REPORTED</th><th class="l">TICKER</th><th class="l">COMPANY</th><th>REVENUE</th><th>EXPECTED</th><th>EPS</th><th>EXPECTED</th><th title="Close of the first session after the report against the close before it">STOCK MOVE</th><th class="l">RESULT</th></tr></thead><tbody>
     ${list.map(x => { const r = earnResult(x), m = x[8], k = x[2] + '|' + x[0], on = earnOpen.has(k); return `<tr${x[9] ? ` class="ec" data-ek="${esc(k)}" tabindex="0" aria-expanded="${on}"` : ''}><td class="l" title="${x[1] === 'B' ? 'before the open' : 'after the close'}"><span class="ar">${x[9] ? (on ? '▼' : '▶') : ''}</span>${day(x[0])}</td><td class="l sym">${esc(x[2])}</td><td class="l">${esc(x[3])}</td><td class="num">${esc(x[4] || '—')}</td><td class="num d">${esc(x[5] || '—')}</td><td class="num">${esc(x[6] || '—')}</td><td class="num d">${esc(x[7] || '—')}</td><td class="num ${fin(m) ? cls(m) : ''}">${fin(m) ? (m > 0 ? '+' : '') + m.toFixed(1) + '%' : '—'}</td><td class="l">${r ? `<span class="tag ${chip[r]}">${r.toUpperCase()}</span>` : '—'}</td></tr>${on && x[9] ? earnBox(x) : ''}`; }).join('')}</tbody></table></div>
-    <div class="hint" style="margin-top:4px">Click a company for the full report · result = revenue and EPS against estimates · a dash means not confirmed · stock move = first session after the report</div>`;
+    <div class="hint" style="margin-top:4px">Result = revenue and EPS against estimates · a dash means not confirmed · stock move = first session after the report</div>`;
 }
 function earnToggle(e) {
   const tr = e.target.closest && e.target.closest('tr.ec'); if (!tr || (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ')) return;
@@ -1651,7 +1889,7 @@ function earningsFromBrief(R) {
 function renderEarnings() {
   const R = S.brief && S.brief.earnings;
   if (R && R.items) {
-    $('#sec-earnings h2').textContent = 'EARNINGS THIS QUARTER';
+    $('#sec-earnings h2').innerHTML = 'EARNINGS THIS QUARTER' + CLICK_NOTE;
     ext('earnings', ''); status('earnings', 'updates with the morning brief (5:30 and 8:35 AM ET)');
     const sc = $('.earnq'), top = sc ? sc.scrollTop : 0; body('earnings').innerHTML = earningsFromBrief(R); if (top && $('.earnq')) $('.earnq').scrollTop = top;
     return;
@@ -1820,6 +2058,46 @@ function earnBullets(B) {
   const next = (((B.earnings || {}).calendar || {}).days || []).filter(d => { const m = /([A-Z][a-z]{2}) (\d{1,2})$/.exec(String(d.day || '').trim()), y = +B.date.slice(0, 4); if (!m) return false; let x = Date.parse(`${m[1]} ${m[2]}, ${y} UTC`); if (x < Date.parse(B.date) - 180 * 864e5) x = Date.parse(`${m[1]} ${m[2]}, ${y + 1} UTC`); return x >= Date.parse(etDate()); }).flatMap(d => (d.items || []).map(i => [...i, d.day])).slice(0, 4);
   return `<ul class="mb-pts">${list.map(x => `<li title="${esc(x[3])}: EPS ${esc(x[6] || '—')} vs ${esc(x[7] || '—')}, revenue ${esc(x[4] || '—')} vs ${esc(x[5] || '—')}"><b>${esc(x[2])}:</b> ${[word('EPS', one(x, 6)), word('revenue', one(x, 4)), react(x)].filter(Boolean).join(' · ')}</li>`).join('')}${next.length ? `<li><b>Up next:</b> ${next.map(i => `${esc(i[0])} ${esc(i[5].slice(0, 3))}${i[2] === 'BMO' ? ' before open' : i[2] === 'AMC' ? ' after close' : ''}`).join(', ')}</li>` : ''}</ul>`;
 }
+// The DATA card says whether each release of the last two report days was good or bad, and why (user choice). [name test, label, importance, if good, if bad]; good/bad = for the economy, or for prices when it is an inflation report.
+const DATA_WHY = [
+  [/hourly earnings|wages|employment cost/i, 'Wages', 7, 'pay growth is cooling, which helps inflation', 'pay is rising fast, which can keep inflation and rates high'],
+  [/import prices|export prices/i, 'Import prices', 5, 'cheaper imports help bring inflation down', 'costlier imports can push inflation and rates up'],
+  [/prices paid/i, 'Factory costs', 4, 'cost pressure is easing', 'rising costs can push inflation and rates up'],
+  [/\bCPI\b/i, 'CPI inflation', 10, 'inflation is cooling, which eases pressure on the Fed and helps tech stocks', 'inflation is running hot, which can mean higher rates and hurts tech stocks'],
+  [/\bPCE\b/i, 'PCE inflation', 10, "the Fed's favorite inflation gauge is cooling, which helps tech stocks", "the Fed's favorite inflation gauge is hot, which can mean higher rates"],
+  [/\bPPI\b/i, 'PPI (producer prices)', 8, 'business costs came in lower than expected, which helps inflation', 'business costs came in higher than expected, which can feed into inflation and rates'],
+  [/payrolls/i, 'Jobs', 10, 'hiring is strong, but it also lets the Fed keep rates high', 'hiring is weak, a growth worry, though it can ease rate pressure'],
+  [/unemployment/i, 'Unemployment', 9, 'fewer people are out of work than expected', 'more people are out of work than expected'],
+  [/jobless claims/i, 'Jobless claims', 7, 'few layoffs, so the job market is holding up', 'more people lost jobs than expected'],
+  [/JOLTS|job openings/i, 'Job openings', 6, 'companies still want to hire', 'companies are hiring less'],
+  [/retail sales|(?:personal|consumer) (?:spending|consumption)/i, 'Consumer spending', 8, 'people are still spending, which supports company sales', 'people are spending less than expected, which can hurt company sales'],
+  [/income/i, 'Income', 5, 'people have more to spend', 'people have less to spend'],
+  [/sentiment|confidence/i, 'Consumer confidence', 7, 'people feel better, which supports spending', 'people feel worse, which can slow spending'],
+  [/\bGDP\b/i, 'GDP', 9, 'the economy is growing faster than expected', 'the economy is growing slower than expected'],
+  [/services PMI|composite PMI/i, 'Services activity', 7, 'the biggest part of the economy is growing well', 'the biggest part of the economy is losing speed'],
+  [/durable goods/i, 'Durable goods', 6, 'orders for big items were stronger than expected', 'orders for big items were weaker than expected'],
+  [/leading (economic )?index/i, 'Leading index', 5, 'points to better growth ahead', 'points to slower growth ahead'],
+  [/PMI|manufactur|Empire|Philadelphia|Philly|Richmond|industrial production|factory/i, 'Factories', 4, 'factory activity is stronger than expected', 'factory activity is weaker than expected'],
+  [/housing|home sales|NAHB|building permits|construction/i, 'Housing', 4, 'home building and buying is stronger than expected', 'home building and buying is weaker than expected'],
+  [/trade balance|current account/i, 'Trade gap', 2, 'the gap is smaller than expected; small effect on stocks', 'the gap is bigger than expected; small effect on stocks'],
+];
+function dataBullets(B) {
+  const all = ((B.econ || {}).items || []).map(i => ({i, d: isoOf(i.date)})).filter(x => x.d && x.d <= B.date && x.i.actual), days = [...new Set(all.map(x => x.d))].sort().reverse().slice(0, 2), G = new Map();
+  const num = v => parseFloat(String(v || '').replace(/[−–]/g, '-').replace(/[^\d.-]/g, ''));
+  for (const {i, d} of all) {
+    if (!days.includes(d)) continue;
+    const w = DATA_WHY.find(x => x[0].test(i.name)); if (!w) continue;
+    let v = {beat: 1, cool: 1, miss: -1, hot: -1, inline: 0}[i.res]; if (v === undefined) continue;
+    if (w[1] === 'Unemployment' && fin(num(i.actual)) && fin(num(i.expected))) v = Math.sign(num(i.expected) - num(i.actual));   // lower is better, whatever word the brief used
+    const k = d + w[1], g = G.get(k) || {d, w, v: [], t: []}; g.v.push(v); g.t.push(`${i.name}: ${i.actual} vs ${i.expected} expected`); G.set(k, g);
+  }
+  const list = [...G.values()].sort((a, b) => b.w[2] - a.w[2]).slice(0, 5).sort((a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : b.w[2] - a.w[2]);
+  if (!list.length) return '';
+  return `<ul class="mb-pts">${list.map(g => {
+    const up = g.v.includes(1), dn = g.v.includes(-1), [c, word, why] = up && dn ? ['y', 'Mixed', 'some numbers were better than expected, some worse'] : up ? ['g', 'Good', g.w[3]] : dn ? ['r', 'Bad', g.w[4]] : ['d', 'As expected', 'no surprise for the market'];
+    return `<li title="${esc(g.t.join(' · '))}"><b>${esc(g.w[1])}:</b> <b class="${c}">${word}</b> · ${esc(why)}</li>`;
+  }).join('')}</ul>`;
+}
 function renderBrief() {
   const B = S.brief;
   if (!B) { body('brief').innerHTML = `<div class="empty">${esc(S.briefErr || 'Loading the morning brief…')}</div>`; return; }
@@ -1840,7 +2118,7 @@ function renderBrief() {
   for (const n of B.news || []) { const k = newsTopic(n, have), i = items.findIndex(it => CARD_TOPIC(it.tag) === k); if (items.length) stories[i < 0 ? 0 : i].push(n); }
   const calCols = todayEvents().length ? 2 : 1;   // today's calendar is 2 wide when there are events to list
   h += weekCals(B);
-  h += `<div class="mb-grid">${todayCalCard(B)}${items.map((it, i) => { const eb = CARD_TOPIC(it.tag) === 'EARNINGS' ? earnBullets(B) : ''; return `<div class="mb-card${lastWide(i, items.length, calCols)}"><div class="hd"><span class="mb-tag">${i + 2}. ${esc(it.title || it.tag)}</span>${bchip(it.rating)}<span class="mb-why">${esc(it.why)}</span></div>${eb || (it.text ? `<div>${esc(it.text)}</div>` : '')}${!eb && (it.bullets || []).length ? `<ul class="mb-pts">${it.bullets.map(b => Array.isArray(b) ? `<li><b>${esc(b[0])}:</b> ${esc(b[1])}</li>` : `<li>${esc(b)}</li>`).join('')}</ul>` : ''}${stories[i].length ? `<div class="mb-sts">${stories[i].map(storyRow).join('')}</div>` : ''}</div>`; }).join('')}</div>`;
+  h += `<div class="mb-grid">${todayCalCard(B)}${items.map((it, i) => { const eb = CARD_TOPIC(it.tag) === 'EARNINGS' ? earnBullets(B) : it.tag === 'DATA' && it.text ? `<div>${esc(it.text)}</div>${dataBullets(B)}` : ''; return `<div class="mb-card${lastWide(i, items.length, calCols)}"><div class="hd"><span class="mb-tag">${i + 2}. ${esc(it.title || it.tag)}</span>${bchip(it.rating)}<span class="mb-why">${esc(it.why)}</span></div>${eb || (it.text ? `<div>${esc(it.text)}</div>` : '')}${!eb && (it.bullets || []).length ? `<ul class="mb-pts">${it.bullets.map(b => Array.isArray(b) ? `<li><b>${esc(b[0])}:</b> ${esc(b[1])}</li>` : `<li>${esc(b)}</li>`).join('')}</ul>` : ''}${stories[i].length ? `<div class="mb-sts">${stories[i].map(storyRow).join('')}</div>` : ''}</div>`; }).join('')}</div>`;
   if (isOn('econ')) renderEcon();   // the economy table lives in the Economy section
   if (isOn('earnings')) renderEarnings();   // the earnings recap lives in the Earnings section
   if (B.sources && B.sources.length) h += bmore('SOURCES', `<div class="mb-src" style="display:flex;flex-direction:column;gap:2px">${blinks(B.sources).replace(/<\/a>/g, '</a><br>')}</div>`);
