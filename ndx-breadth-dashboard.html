@@ -15,7 +15,7 @@
 html,body{margin:0;background:var(--bg);color:var(--text);font:12px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 a{color:var(--blue);text-decoration:none} a:hover{text-decoration:underline}
 .num{font-family:var(--mono);font-variant-numeric:tabular-nums}
-.mstrip{flex-basis:100%;display:flex;flex-wrap:wrap;gap:22px;align-items:baseline;border-top:1px solid #1d2430;padding-top:5px;font-size:12px}
+.mstrip{flex-basis:100%;display:flex;flex-wrap:wrap;gap:3px 15px;align-items:baseline;border-top:1px solid #1d2430;padding-top:5px;font-size:12px}
 .mstrip .mi b{letter-spacing:.04em;color:#b8c2d0;margin-right:6px}.mstrip .mi .v{font-family:var(--mono);color:#fff;font-weight:700;margin-right:6px}
 .mstrip .mi .c{font-family:var(--mono)}.mstrip .note{color:var(--dim);font-size:11px}
 header{position:sticky;top:0;z-index:20;background:#0d1118;border-bottom:1px solid var(--line);padding:8px 12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
@@ -187,7 +187,7 @@ header #nqUpd span{flex:1}
   </select>
   <button id="connectBtn" title="Connect a free Alpaca account, or your own Webull or Schwab account, for live prices">Connect live data</button>
   <button id="refreshBtn" title="Reload prices and the morning brief, and check for a dashboard update">Refresh</button>
-  <div id="mstrip" class="mstrip"><span class="d">VIX · 10Y · DXY loading…</span></div>
+  <div id="mstrip" class="mstrip"><span class="d">Market strip loading…</span></div>
 </header>
 <script>
 new MutationObserver(() => { const u = document.querySelector('body > #nqUpd'); if (u) document.querySelector('header').prepend(u); }).observe(document.body, {childList: true});
@@ -216,7 +216,8 @@ const CONFIG = {
   TOP_N: 20,                 // how many of the biggest index weights to show in the mega-cap table
   FETCH_CONCURRENCY: 6,      // how many requests to send to the proxy at once
   DAILY_REFRESH_MIN: 15,     // reload daily data every N minutes
-  MACRO_STRIP_SEC: 60,       // VIX / 10-year yield / DXY strip under the header (always from the Yahoo proxy, delayed)
+  MACRO_STRIP_SEC: 10,       // index / VIX / yields / DXY / BTC strip under the header: real-time from CNBC's public quotes, whatever the price source; Yahoo (delayed) is the backup
+  MACRO_QUOTES: 'https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol?requestMethod=itv&noform=1&partnerId=2&fund=1&exthrs=1&output=json&events=1&symbols=',
   LIVE_QUOTES_SEC: 30,       // Alpaca, Webull and Schwab: live prices (incl. pre-market / after-hours) for breadth, leaders/laggards, heat map
 
   YAHOO_PROXY: 'http://localhost:3002/api',   // the local Yahoo proxy (yahoo-proxy/start-yahoo.bat)
@@ -568,7 +569,7 @@ async function setBadge() {
     if (fb.length) b.textContent += ` · ${fb.length} via Yahoo`;
     b.title = (h.delayed ? `${nm} is sending delayed quotes. Check the market data agreements in your ${nm} account. ` : '')
       + (fb.length ? `These symbols are coming from Yahoo (delayed) because ${nm} could not serve them: ${fb.join(', ')}. ` : '')
-      + (S.source === 'alpaca' ? 'Live prices from the IEX exchange (can be a few cents off the full market). Charts use full-market data for everything older than about 15 minutes. Daily closes, futures, DX and VIX from Yahoo.' : S.source === 'schwab' ? 'Live prices and intraday candles from Schwab. Daily closes, futures, DX and the VIX strip from Yahoo.' : 'DX and VIX always come from Yahoo.');
+      + (S.source === 'alpaca' ? 'Live prices from the IEX exchange (can be a few cents off the full market). Charts use full-market data for everything older than about 15 minutes. Daily closes, futures and the DX and VIX charts from Yahoo.' : S.source === 'schwab' ? 'Live prices and intraday candles from Schwab. Daily closes, futures and the DX and VIX charts from Yahoo.' : 'The DX and VIX charts always come from Yahoo.');
     if (h.loginEnds) { b.title += ' Schwab sign-in lasts until ' + new Date(h.loginEnds).toLocaleString('en-US', {weekday: 'short', hour: 'numeric', minute: '2-digit'}) + '.'; }
     if (h.loginEnds && h.loginEnds - Date.now() < 864e5 && !S.loginWarned) { S.loginWarned = true; toast('Your weekly Schwab sign-in ends within a day. Click "Connect live data" to renew it.', '', 15000); }
   } catch (e) {}
@@ -886,26 +887,57 @@ async function loadLive() {
   finally { liveBusy = false; }
 }
 
-/* ---------- macro strip: VIX, 10-year yield, dollar index (Yahoo, delayed) ---------- */
-// colours are from a stocks point of view: a rising VIX, yield or dollar is shown red
+/* ---------- macro strip: indexes, VIX, yields, dollar, bitcoin (CNBC real-time, Yahoo as backup) ---------- */
+// colours are from a stocks point of view: a rising VIX, yield or dollar is shown red, a rising index or bitcoin green
+// sym = Yahoo symbol for the backup (Yahoo has no 2-year yield); up: true = rising is good for stocks (green)
+const mNum = dp => v => v.toLocaleString('en-US', {minimumFractionDigits: dp, maximumFractionDigits: dp});
+const mPct = (a, b) => `${sgn(a - b)}${Math.abs((a / b - 1) * 100).toFixed(2)}%`;
+const mMove = dp => (a, b) => `${sgn(a - b)}${Math.abs(a - b).toFixed(2)} (${sgn(a - b)}${Math.abs((a / b - 1) * 100).toFixed(dp)}%)`;
+const mYield = v => v.toFixed(3) + '%', mBp = (a, b) => `${sgn(Math.round((a - b) * 100))}${Math.abs(Math.round((a - b) * 100))} bp`;
 const MSTRIP = [
-  {sym: '$VIX', label: 'VIX', name: 'CBOE volatility index', fmt: v => v.toFixed(2), chg: (a, b) => `${sgn(a - b)}${Math.abs(a - b).toFixed(2)} (${sgn(a - b)}${Math.abs((a / b - 1) * 100).toFixed(1)}%)`},
-  {sym: '^TNX', label: '10Y', name: '10-year Treasury yield', fmt: v => v.toFixed(3) + '%', chg: (a, b) => `${sgn(a - b)}${Math.abs(Math.round((a - b) * 100))} bp`},
-  {sym: '/DX', label: 'DXY', name: 'US dollar index', fmt: v => v.toFixed(2), chg: (a, b) => `${sgn(a - b)}${Math.abs(a - b).toFixed(2)} (${sgn(a - b)}${Math.abs((a / b - 1) * 100).toFixed(2)}%)`},
+  {sym: '^NDX', live: '.NDX', label: 'NDX', name: 'Nasdaq-100 index', up: true, fmt: mNum(0), chg: mPct},
+  {sym: '^GSPC', live: '.SPX', label: 'SPX', name: 'S&amp;P 500 index', up: true, fmt: mNum(0), chg: mPct},
+  {sym: '^SOX', live: '.SOX', label: 'SOX', name: 'Semiconductor index', up: true, fmt: mNum(0), chg: mPct},
+  {sym: '$VIX', live: '.VIX', label: 'VIX', name: 'CBOE volatility index', fmt: mNum(2), chg: mMove(1)},
+  {sym: '^TNX', live: 'US10Y', label: '10Y', name: '10-year Treasury yield', fmt: mYield, chg: mBp},
+  {sym: null, live: 'US2Y', label: '2Y', name: '2-year Treasury yield', fmt: mYield, chg: mBp},
+  {sym: '/DX', live: '.DXY', label: 'DXY', name: 'US dollar index', fmt: mNum(2), chg: mMove(2)},
+  {sym: 'BTC-USD', live: 'BTC.CM=', label: 'BTC', name: 'Bitcoin in US dollars', up: true, fmt: mNum(0), chg: mPct},
 ];
 function sgn(x) { return x > 0 ? '+' : x < 0 ? '−' : ''; }
+async function liveMacro() {   // {'.VIX': {a: last, b: previous close, when}}; only quotes the source itself marks as real-time
+  const j = await fetchJSON(CONFIG.MACRO_QUOTES + enc(MSTRIP.map(m => m.live).join('|')), 8000), out = {};
+  for (const q of [].concat((j.FormattedQuoteResult || {}).FormattedQuote || [])) {
+    const a = parseFloat(String(q.last).replace(/[,%]/g, '')), b = parseFloat(String(q.previous_day_closing).replace(/[,%]/g, ''));
+    if (String(q.realTime) === 'true' && a > 0 && b > 0) out[q.symbol] = {a, b, when: q.last_timedate || ''};
+  }
+  return out;
+}
+let macroBusy = false;
 async function loadMacroStrip() {
-  const out = await Promise.all(MSTRIP.map(async m => {
-    try {
-      const j = await fetchJSON(CONFIG.YAHOO_PROXY + '/history/' + enc(m.sym) + '?bars=3', 20000);
-      const c = (j.closes || []).filter(fin); if (c.length < 2) throw new Error('no data');
-      const a = c[c.length - 1], b = c[c.length - 2], d = Math.abs(a - b);
-      const when = j.lastT ? new Date(j.lastT).toLocaleString('en-US', {weekday: 'short', hour: 'numeric', minute: '2-digit'}) : '';
-      return `<span class="mi" title="${m.name}: ${m.fmt(a)} vs previous close ${m.fmt(b)}${when ? ' · last data ' + when : ''}. Red = rising (usually a headwind for stocks).">${''
-        }<b>${m.label}</b><span class="v">${m.fmt(a)}</span><span class="c ${d < 1e-9 ? 'd' : a > b ? 'r' : 'g'}">${m.chg(a, b)}</span></span>`;
-    } catch (e) { return `<span class="mi" title="${m.name}: no data from the Yahoo proxy"><b>${m.label}</b><span class="d">—</span></span>`; }
-  }));
-  $('#mstrip').innerHTML = out.join('') + '<span class="note">delayed · Yahoo</span>';
+  if (macroBusy) return;
+  macroBusy = true;
+  try {
+    const live = await liveMacro().catch(e => { console.warn('Live VIX/10Y/DXY unavailable, using Yahoo', e); return {}; });
+    let nLive = 0, nOld = 0;
+    const out = await Promise.all(MSTRIP.map(async m => {
+      try {
+        let q = live[m.live];
+        if (q) nLive++;
+        else {
+          if (!m.sym) throw new Error('no backup source');
+          const j = await fetchJSON(CONFIG.YAHOO_PROXY + '/history/' + enc(m.sym) + '?bars=3', 20000);
+          const c = (j.closes || []).filter(fin); if (c.length < 2) throw new Error('no data');
+          q = {a: c[c.length - 1], b: c[c.length - 2], old: true, when: j.lastT ? new Date(j.lastT).toLocaleString('en-US', {weekday: 'short', hour: 'numeric', minute: '2-digit'}) : ''};
+          nOld++;
+        }
+        const {a, b} = q, d = Math.abs(a - b);
+        return `<span class="mi" title="${m.name}: ${m.fmt(a)} vs previous close ${m.fmt(b)}${q.when ? ' · last data ' + esc(q.when) : ''} · ${q.old ? 'Yahoo, delayed' : 'CNBC, real-time'}. ${m.up ? 'Green = rising' : 'Red = rising (usually a headwind for stocks)'}.">${''
+          }<b>${m.label}</b><span class="v">${m.fmt(a)}</span><span class="c ${d < 1e-9 ? 'd' : (a > b) === !!m.up ? 'g' : 'r'}">${m.chg(a, b)}</span></span>`;
+      } catch (e) { return `<span class="mi" title="${m.name}: no data"><b>${m.label}</b><span class="d">—</span></span>`; }
+    }));
+    $('#mstrip').innerHTML = out.join('') + `<span class="note">${nLive && nOld ? 'some prices delayed' : nLive ? 'real-time · CNBC' : 'delayed · Yahoo'}</span>`;
+  } finally { macroBusy = false; }
 }
 
 function renderHeat() {
@@ -1289,7 +1321,7 @@ async function loadBrief() {
   if (!b) { b = await briefFromLocalFile(); src = 'local'; }
   if (!b) { S.brief = null; S.briefErr = 'Could not load the brief from GitHub or the local morning-brief.js file.'; if (isOn('brief')) renderBrief(); return; }
   const updated = S.brief && (S.brief.asof !== b.asof || S.brief.date !== b.date);
-  S.brief = b; S.briefSrc = src; S.briefErr = null; S.briefChecked = Date.now();
+  S.brief = b; S.briefSrc = src; S.briefErr = null;
   if (isOn('brief')) renderBrief();
   if (isOn('heat') && Object.keys(S.daily).length) renderHeat();   // market caps come with the brief
   if (updated) toast('Morning brief updated: ' + b.asof, 'up', 12000);
@@ -1388,7 +1420,6 @@ function renderBrief() {
   ext('brief', `<span class="mb-asof" title="Updates weekdays at 5:30 AM (before data), 8:35 AM (8:30 releases), 9:46 AM (9:45 releases and the open), 10:01 AM (10:00 releases) and 11:31 AM (midday); Saturday and Sunday at 5:00 AM and 6:01 PM. All times ET.">${esc(B.asof || '')}</span>`
     + (fresh ? '' : ' <span class="r" style="font-weight:700">not today\'s brief</span>')
     + (S.briefSrc === 'local' ? ' <span class="r" style="font-weight:700">GitHub unavailable: showing local copy</span>' : ''));
-  status('brief', `checked ${new Date(S.briefChecked).toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'})} · rechecks every ${CONFIG.BRIEF_REFRESH_MIN} min`);
   let h = '';
   // Hormuz lives inside GEOPOLITICS as its first bullet (older briefs had a separate HORMUZ card)
   let items = (B.items || []).slice(); const hz = items.findIndex(it => it.tag === 'HORMUZ'), gp = items.find(it => it.tag === 'GEOPOLITICS');

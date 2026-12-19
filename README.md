@@ -13,7 +13,7 @@ Made by Dinglebarrybonds. Free to use. This is not investment advice.
 - **Levels**: charts for SPY, QQQ, IWM, DIA, VIX and the 12 biggest Nasdaq-100 companies by index weight (checked once a day), from 1 minute to weekly. Show them 1 to 4 wide, fit them all on the screen, or switch to Single for one big chart. Click a chart to add your own levels and get an alert when price reaches them.
 - **Alerts and event pop-ups**: a pop-up one minute before each economic release.
 
-It works right away with Yahoo Finance prices, which are delayed about 10 to 15 minutes. You don't need an account or a key. For live prices, connect a **free Alpaca account (recommended)**, or your own Webull or Charles Schwab account.
+It works right away with Yahoo Finance prices, which are delayed about 10 to 15 minutes. The strip at the top (Nasdaq-100, S&P 500, chip stocks, VIX, 10-year and 2-year yields, dollar index, Bitcoin) is real-time for everyone. You don't need an account or a key. For live prices, connect a **free Alpaca account (recommended)**, or your own Webull or Charles Schwab account.
 
 ## Install (Windows)
 
@@ -66,4 +66,4 @@ From source, run `alpaca-proxy/start-alpaca.bat`, `webull-proxy/start-webull.bat
 
 ## Privacy
 
-The dashboard runs on your computer. It downloads prices from Yahoo Finance, the morning brief from the public `dinglebarrybonds/morning-brief` repository, and updates from this repository. If you connect Alpaca, Webull or Schwab, it also talks directly to that company. It doesn't send your data anywhere else.
+The dashboard runs on your computer. It downloads prices from Yahoo Finance, the live strip at the top from CNBC, the morning brief from the public `dinglebarrybonds/morning-brief` repository, and updates from this repository. If you connect Alpaca, Webull or Schwab, it also talks directly to that company. It doesn't send your data anywhere else.
