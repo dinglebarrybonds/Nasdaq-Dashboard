@@ -125,6 +125,8 @@ details.mb-more>div{padding:6px 10px 10px}
 .mb-fixed>.mb-fixed-h{padding:5px 10px;font-weight:700;font-size:11.5px;letter-spacing:.05em;color:#b8c2d0}
 .mb-fixed>div:last-child{padding:6px 10px 10px}
 .mb-cal{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px}
+.mb-weeks{margin-bottom:8px}.mb-weeks>details:first-child{margin-top:0}
+@media (min-width:1100px){.mb-cal{grid-template-columns:repeat(5,minmax(0,1fr))}}
 .mb-cal .day{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:5px 8px}
 .mb-ev{font-size:11.5px;padding:2px 0;border-top:1px solid #1d2430}
 .mb-ev .t{font-family:var(--mono);color:var(--dim);margin-right:6px}
@@ -1207,10 +1209,9 @@ function econTag(it) {
   if (it.kind === 'lower') return a < f ? '<span class="tag up">BEAT</span>' : '<span class="tag dn">MISS</span>';
   return a > f ? '<span class="tag up">BEAT</span>' : '<span class="tag dn">MISS</span>';
 }
-/* Economy table + weekly economic calendar from the morning brief (shown in the Economy section) */
+/* Economy table from the morning brief (shown in the Economy section) */
 function econFromBrief(E) {
   let h = '';
-  if (E.calendar) h += bmore(`ECONOMIC CALENDAR · ${(E.calendar.week || '').toUpperCase()} · TIMES ET · ★ = MARKET-MOVING`, `<div class="mb-cal">${(E.calendar.days || []).map(d => `<div class="day"><b>${esc(d.day)}</b>${(d.events || []).map(e => `<div class="mb-ev${e[2] ? ' key' : ''}"><span class="t">${esc(e[0])}</span>${esc(e[1])}</div>`).join('') || '<div class="mb-ev d">nothing scheduled</div>'}</div>`).join('')}</div>${E.calendar.note ? `<div class="hint" style="margin-top:4px">${esc(E.calendar.note)}</div>` : ''}<div class="mb-src">${blinks(E.calendar.sources)}</div>`, true);
   if (E.items) h += bmore(`ECONOMY · ${E.asof || ''}`, `<ol class="takeaways">${(E.takeaways || []).map(t => `<li>${esc(t)}</li>`).join('')}</ol>
     <table><thead><tr><th>RELEASE</th><th class="l">PERIOD</th><th class="l">RELEASED</th><th>ACTUAL</th><th>EXPECTED</th><th>PRIOR</th><th class="l">RESULT</th></tr></thead><tbody>
     ${E.items.map(i => `<tr><td>${esc(i.name)}</td><td class="l">${esc(i.period)}</td><td class="l">${esc(i.date)}</td><td class="num">${esc(i.actual)}</td><td class="num">${esc(i.expected)}</td><td class="num d">${esc(i.prior)}</td><td class="l">${bchip(i.res, i.res === 'inline' ? 'in line' : i.res)}</td></tr>`).join('')}</tbody></table>
@@ -1219,7 +1220,7 @@ function econFromBrief(E) {
 }
 function renderEcon() {
   const BE = S.brief && S.brief.econ;
-  if (BE && (BE.items || BE.calendar)) {
+  if (BE && BE.items) {
     $('#sec-econ h2').textContent = 'ECONOMY · FROM THE MORNING BRIEF';
     ext('econ', ''); status('econ', 'updates with the morning brief (5:30 and 8:35 AM ET)');
     body('econ').innerHTML = econFromBrief(BE);
@@ -1242,16 +1243,15 @@ function beatTag(a, e) {
   if (Math.abs(x - y) / Math.abs(y || 1) < 0.005) return ' <span class="tag mx">IN LINE</span>';
   return x > y ? ' <span class="tag up">BEAT</span>' : ' <span class="tag dn">MISS</span>';
 }
-/* Earnings recap + calendar from the morning brief (shown in the Earnings section) */
+/* Earnings recap from the morning brief (shown in the Earnings section) */
 function earningsFromBrief(R) {
   let h = '';
   if (R.items) h += bmore(`EARNINGS RECAP (${R.items.length}) · ${R.asof || ''}`, `<div class="mb-grid">${R.items.map(i => `<div class="mb-card"><div class="hd"><span class="mb-tag">${esc(i.sym)}</span>${i.rating ? bchip(i.rating, rlabel(i.rating)) : ""}<b>${esc(i.name)}</b>${i.idx ? `<span class="mb-chip mb-neutral">${esc(i.idx === 'ndx' ? 'Nasdaq-100' : i.idx === 'spx' ? 'S&P 500' : i.idx)}</span>` : ''}<span class="mb-why" style="margin-left:auto">${esc(i.date)}</span></div><div class="mb-head">${esc(i.head)}</div>${i.why ? `<div class="mb-why">${esc(i.why)}</div>` : ""}<div class="mb-why">Stock: ${esc(i.move)}</div><ul class="mb-pts">${(i.pts || []).map(p => `<li>${esc(p)}</li>`).join('')}</ul></div>`).join('')}</div><div class="mb-src">${blinks(R.sources)}</div>`, true);
-  if (R.calendar) h += bmore(`EARNINGS CALENDAR · ${(R.calendar.week || '').toUpperCase()} · BMO = BEFORE OPEN, AMC = AFTER CLOSE`, `<div class="mb-cal">${(R.calendar.days || []).map(d => `<div class="day"><b>${esc(d.day)}</b>${(d.items || []).map(e => `<div class="mb-ev${e[4] ? ' key' : ''}"><span class="t">${esc(e[0])}</span>${esc(e[1])} <span class="d">· ${esc(e[2])} · est ${esc(e[3])}</span></div>`).join('') || '<div class="mb-ev d">none listed</div>'}</div>`).join('')}</div><div class="mb-src">${blinks(R.calendar.sources)}</div>`, true);
   return h;
 }
 function renderEarnings() {
   const R = S.brief && S.brief.earnings;
-  if (R && (R.items || R.calendar)) {
+  if (R && R.items) {
     $('#sec-earnings h2').textContent = 'EARNINGS · FROM THE MORNING BRIEF';
     ext('earnings', ''); status('earnings', 'updates with the morning brief (5:30 and 8:35 AM ET)');
     body('earnings').innerHTML = earningsFromBrief(R);
@@ -1375,6 +1375,13 @@ function joinFedRates(items) {
   const at = Math.min(items.indexOf(fed), items.indexOf(rates)), rest = items.filter(it => it !== fed && it !== rates);
   return [...rest.slice(0, at), one, ...rest.slice(at)];
 }
+// This week's economic and earnings calendars, stacked at the top of the morning brief (user choice)
+function weekCals(B) {
+  const E = B.econ || {}, R = B.earnings || {}; let h = '';
+  if (E.calendar) h += bmore(`ECONOMIC CALENDAR · ${(E.calendar.week || '').toUpperCase()} · TIMES ET · ★ = MARKET-MOVING`, `<div class="mb-cal">${(E.calendar.days || []).map(d => `<div class="day"><b>${esc(d.day)}</b>${(d.events || []).map(e => `<div class="mb-ev${e[2] ? ' key' : ''}"><span class="t">${esc(e[0])}</span>${esc(e[1])}</div>`).join('') || '<div class="mb-ev d">nothing scheduled</div>'}</div>`).join('')}</div>${E.calendar.note ? `<div class="hint" style="margin-top:4px">${esc(E.calendar.note)}</div>` : ''}<div class="mb-src">${blinks(E.calendar.sources)}</div>`, true);
+  if (R.calendar) h += bmore(`EARNINGS CALENDAR · ${(R.calendar.week || '').toUpperCase()} · BMO = BEFORE OPEN, AMC = AFTER CLOSE`, `<div class="mb-cal">${(R.calendar.days || []).map(d => `<div class="day"><b>${esc(d.day)}</b>${(d.items || []).map(e => `<div class="mb-ev${e[4] ? ' key' : ''}"><span class="t">${esc(e[0])}</span>${esc(e[1])} <span class="d">· ${esc(e[2])} · est ${esc(e[3])}</span></div>`).join('') || '<div class="mb-ev d">none listed</div>'}</div>`).join('')}</div><div class="mb-src">${blinks(R.calendar.sources)}</div>`, true);
+  return h ? `<div class="mb-weeks">${h}</div>` : '';
+}
 const lastWide = (i, n, used) => { const left = (n + used) % 3; return i === n - 1 && left ? (left === 1 ? ' w3' : ' w2') : ''; };   // fill the last row of 3
 function renderBrief() {
   const B = S.brief;
@@ -1392,10 +1399,11 @@ function renderBrief() {
   if (hz >= 0 && gp) { gp.bullets = [['Hormuz', items[hz].text || ''], ...(gp.bullets || []).filter(b => !(Array.isArray(b) && /hormuz/i.test(b[0])))]; items.splice(hz, 1); }
   items = joinFedRates(items);
   const calCols = todayEvents().length ? 2 : 1;   // today's calendar is 2 wide when there are events to list
+  h += weekCals(B);
   h += `<div class="mb-grid">${todayCalCard(B)}${items.map((it, i) => `<div class="mb-card${lastWide(i, items.length, calCols)}"><div class="hd"><span class="mb-tag">${i + 2}. ${esc(it.tag)}</span>${bchip(it.rating)}<span class="mb-why">${esc(it.why)}</span></div>${it.text ? `<div>${esc(it.text)}</div>` : ''}${(it.bullets || []).length ? `<ul class="mb-pts">${it.bullets.map(b => Array.isArray(b) ? `<li><b>${esc(b[0])}:</b> ${esc(b[1])}</li>` : `<li>${esc(b)}</li>`).join('')}</ul>` : ''}</div>`).join('')}</div>`;
   if (B.news && B.news.length) h += bfixed(`TOP NEWS (${B.news.length})`, `<div class="mb-grid">${B.news.map((n, i) => `<div class="mb-card${lastWide(i, B.news.length, 0)}"><div class="hd">${bchip(n.rating)}<span class="mb-tag">${esc(n.day)}</span></div><div class="mb-head">${esc(n.head)}</div><div class="mb-why">${esc(n.why)}</div><div>${esc(n.text)}</div><div class="mb-src">${blinks(n.src)}</div></div>`).join('')}</div>`);
-  if (isOn('econ')) renderEcon();   // the economy table and economic calendar live in the Economy section
-  if (isOn('earnings')) renderEarnings();   // the earnings recap and calendar live in the Earnings section
+  if (isOn('econ')) renderEcon();   // the economy table lives in the Economy section
+  if (isOn('earnings')) renderEarnings();   // the earnings recap lives in the Earnings section
   if (B.sources && B.sources.length) h += bmore('SOURCES', `<div class="mb-src" style="display:flex;flex-direction:column;gap:2px">${blinks(B.sources).replace(/<\/a>/g, '</a><br>')}</div>`);
   body('brief').innerHTML = h;
 }

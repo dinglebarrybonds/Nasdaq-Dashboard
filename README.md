@@ -6,8 +6,8 @@ Made by Dinglebarrybonds. Free to use. This is not investment advice.
 
 ## What's in it
 
-- **Morning brief**: today's economic calendar with results and a bullish / neutral / bearish rating for each release, a short market overview, the main stories, and top news. It updates several times each weekday morning (about 5:30, 8:35, 9:46, 10:01 and 11:31 AM ET) and on Saturdays and Sundays (about 5:00 AM and 6:01 PM ET).
-- **Economy and earnings**: the latest data releases, this week's economic calendar, recent earnings with takeaways, and this week's earnings calendar.
+- **Morning brief**: this week's economic and earnings calendars, today's releases with results and a bullish / neutral / bearish rating for each release, a short market overview, the main stories, and top news. It updates several times each weekday morning (about 5:30, 8:35, 9:46, 10:01 and 11:31 AM ET) and on Saturdays and Sundays (about 5:00 AM and 6:01 PM ET).
+- **Economy and earnings**: the latest data releases and recent earnings with takeaways.
 - **Breadth**: how many Nasdaq-100 stocks are above their 20, 50 and 200-day averages, with a 90-day history. It also shows where the index futures (NQ, ES, RTY, YM), gold, oil, the 10-year note, VIX futures and the dollar index sit against the same averages.
 - **Leaders and laggards**: advancers and decliners plus a heat map.
 - **Levels**: charts for SPY, QQQ, IWM, DIA, VIX and the 12 biggest Nasdaq-100 companies by index weight (checked once a day), from 1 minute to weekly. Show them 1 to 4 wide, fit them all on the screen, or switch to Single for one big chart. Click a chart to add your own levels and get an alert when price reaches them.
