@@ -13,7 +13,7 @@ Made by Dinglebarrybonds. Free to use. This is not investment advice.
 - **Charts**: intraday and key-level charts for SPY, QQQ, IWM, DIA and the largest stocks.
 - **Alerts and event pop-ups**: a pop-up one minute before each economic release.
 
-It works right away with Yahoo Finance prices, which are delayed about 10 to 15 minutes. You don't need an account or a key. For live prices you can connect your own Webull or Charles Schwab account.
+It works right away with Yahoo Finance prices, which are delayed about 10 to 15 minutes. You don't need an account or a key. For live prices, connect a **free Alpaca account (recommended)**, or your own Webull or Charles Schwab account.
 
 ## Install (Windows)
 
@@ -39,15 +39,27 @@ To run the desktop app from source, see `app/README.txt`.
 
 ## Connect live data (optional)
 
-Click **Connect live data** at the top of the dashboard, or pick Webull or Schwab in the source list. A setup page on your own computer walks you through it.
+Click **Connect live data** at the top of the dashboard, or pick a live source in the list next to it. A setup page on your own computer walks you through it.
 
-- **Webull**: needs a Webull brokerage account, API approval (1 to 2 business days or more) and a market data subscription for OpenAPI. You enter the key once.
+### Alpaca (recommended, easiest)
+
+Free, and ready in a few minutes. No approval wait and no weekly sign-in.
+
+1. Sign up at [app.alpaca.markets](https://app.alpaca.markets/signup). The free paper (practice) account is enough, and its key can't touch real money.
+2. On the Alpaca **Home** page, generate an API key. Copy the key and the secret right away, because the secret is shown only once.
+3. In the dashboard, click **Connect live data**, then **Set up** next to Alpaca. Paste both and click **Connect**.
+
+Live prices come from one exchange (IEX), so they can be a few cents off the full market. Charts use full-market prices for everything older than about 15 minutes.
+
+### Other options
+
+- **Webull**: full-market prices and volume. Needs a Webull brokerage account, API approval (1 to 2 business days or more) and a market data subscription for OpenAPI. You enter the key once.
 - **Charles Schwab**: needs a Schwab brokerage account and an approved developer app (can take a few days). Schwab makes you sign in again every 7 days.
 
 Your keys are saved only on your computer, encrypted on Windows. The dashboard reads prices only and has no code for orders or account details. Never share your keys or paste them into a chat.
 
-From source, run `webull-proxy/start-webull.bat` or `schwab-proxy/start-schwab.bat` the first time.
+From source, run `alpaca-proxy/start-alpaca.bat`, `webull-proxy/start-webull.bat` or `schwab-proxy/start-schwab.bat` the first time.
 
 ## Privacy
 
-The dashboard runs on your computer. It downloads prices from Yahoo Finance, the morning brief from the public `dinglebarrybonds/morning-brief` repository, and updates from this repository. If you connect Webull or Schwab, it also talks directly to that broker. It doesn't send your data anywhere else.
+The dashboard runs on your computer. It downloads prices from Yahoo Finance, the morning brief from the public `dinglebarrybonds/morning-brief` repository, and updates from this repository. If you connect Alpaca, Webull or Schwab, it also talks directly to that company. It doesn't send your data anywhere else.

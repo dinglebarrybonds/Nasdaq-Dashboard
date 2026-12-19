@@ -2,6 +2,7 @@
 rem Starts the data proxies in their own windows, then opens the dashboard (the morning brief is built in).
 cd /d "%~dp0"
 start "Yahoo proxy (leave open)" cmd /c "yahoo-proxy\start-yahoo.bat"
+if exist "%USERPROFILE%\.nq-dashboard\alpaca.dat" start "Alpaca proxy (leave open)" /min cmd /c "alpaca-proxy\start-alpaca.bat"
 set "WB="
 if exist "webull-proxy\config.json" set WB=1
 if exist "%USERPROFILE%\.nq-dashboard\webull.dat" set WB=1

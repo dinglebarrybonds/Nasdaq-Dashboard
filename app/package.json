@@ -1,7 +1,7 @@
 {
   "name": "nq-dashboard",
   "productName": "NQ Dashboard",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "A tool for market prep and intraday monitoring focused on the Nasdaq 100.",
   "author": "Dinglebarrybonds",
   "main": "main.js",
@@ -27,6 +27,7 @@
       { "from": "../dashboard.ico", "to": "content/dashboard.ico" },
       { "from": "../version.json", "to": "content/version.json" },
       { "from": "../yahoo-proxy", "to": "content/yahoo-proxy", "filter": ["server.py", "connect_common.py", "config.json", "README.txt"] },
+      { "from": "../alpaca-proxy", "to": "content/alpaca-proxy", "filter": ["server.py", "README.txt"] },
       { "from": "../webull-proxy", "to": "content/webull-proxy", "filter": ["server.py", "README.txt"] },
       { "from": "../schwab-proxy", "to": "content/schwab-proxy", "filter": ["server.py", "README.txt"] },
       { "from": "../build/python", "to": "python" }

@@ -12,5 +12,5 @@
 ## Good to know
 
 - It works right away with Yahoo prices, which are delayed about 10 to 15 minutes. You don't need an account.
-- For live prices, click **Connect live data** to use your own Webull or Charles Schwab account. This is optional.
+- **Want live prices? We recommend Alpaca.** It's free and takes a few minutes: click **Connect live data**, then **Set up** next to Alpaca. A free practice account is enough. Webull and Charles Schwab also work if you have an account there. This is optional.
 - This is not investment advice.

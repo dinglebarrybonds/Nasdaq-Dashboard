@@ -1,5 +1,5 @@
 // NQ Dashboard desktop app (shared version).
-// Starts the Yahoo, Webull and Schwab proxies in the background with the Python inside the app,
+// Starts the Yahoo, Alpaca, Webull and Schwab proxies in the background with the Python inside the app,
 // opens the dashboard in its own window, keeps the dashboard pages up to date from GitHub,
 // and stops the proxies it started on exit.
 //
@@ -26,7 +26,8 @@ const LOG_DIR = () => (PACKED ? path.join(app.getPath('userData'), 'logs') : pat
 
 const PROXIES = [
   { name: 'Yahoo proxy', dir: path.join(BUNDLED, 'yahoo-proxy'), port: 3002 },
-  // These two wait quietly until the user connects an account on their setup page
+  // These wait quietly until the user connects an account on their setup page
+  { name: 'Alpaca proxy', dir: path.join(BUNDLED, 'alpaca-proxy'), port: 3004 },
   { name: 'Webull proxy', dir: path.join(BUNDLED, 'webull-proxy'), port: 3001 },
   { name: 'Schwab proxy', dir: path.join(BUNDLED, 'schwab-proxy'), port: 3003 },
 ];
