@@ -15,9 +15,15 @@
 html,body{margin:0;background:var(--bg);color:var(--text);font:12px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 a{color:var(--blue);text-decoration:none} a:hover{text-decoration:underline}
 .num{font-family:var(--mono);font-variant-numeric:tabular-nums}
-.mstrip{flex-basis:100%;display:flex;flex-wrap:wrap;gap:3px 15px;align-items:baseline;border-top:1px solid #1d2430;padding-top:5px;font-size:12px}
+.mstrip{flex:0 0 100%;min-width:0;display:flex;gap:12px;align-items:baseline;border-top:1px solid #1d2430;padding-top:5px;font-size:12px}
 .mstrip .mi b{letter-spacing:.04em;color:#b8c2d0;margin-right:6px}.mstrip .mi .v{font-family:var(--mono);color:#fff;font-weight:700;margin-right:6px}
-.mstrip .mi .c{font-family:var(--mono)}.mstrip .note{color:var(--dim);font-size:11px}
+.mstrip .mi .c{font-family:var(--mono)}.mstrip .note{color:var(--dim);font-size:11px;white-space:nowrap}
+.mview{flex:0 1 auto;min-width:0;overflow:hidden}.mview.run{flex:1 1 0}
+.mtrack{display:flex;width:max-content}.mset{display:flex;align-items:baseline;white-space:nowrap}.mset .mi{margin-right:15px}
+.mset+.mset{display:none}.mview.run .mset+.mset{display:flex}
+.mview.run .mtrack{animation:mrun var(--mdur,40s) linear infinite}.mview.run:hover .mtrack{animation-play-state:paused}
+@keyframes mrun{to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){.mview.run{overflow-x:auto}.mview.run .mtrack{animation:none}.mview.run .mset+.mset{display:none}}
 header{position:sticky;top:0;z-index:20;background:#0d1118;border-bottom:1px solid var(--line);padding:8px 12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 header h1{font-size:14px;letter-spacing:.06em;margin:0 8px 0 0;font-weight:700}
 .badge{padding:2px 8px;border-radius:3px;font-weight:700;font-size:11px;letter-spacing:.04em}
@@ -888,8 +894,8 @@ async function loadLive() {
 }
 
 /* ---------- macro strip: indexes, VIX, yields, dollar, bitcoin (CNBC real-time, Yahoo as backup) ---------- */
-// colours are from a stocks point of view: a rising VIX, yield or dollar is shown red, a rising index or bitcoin green
-// sym = Yahoo symbol for the backup (Yahoo has no 2-year yield); up: true = rising is good for stocks (green)
+// colours are from a stocks point of view: a rising VIX, yield or dollar is shown red, a rising index, gold or bitcoin green
+// sym = Yahoo symbol for the backup (gold: futures instead of spot); up: true = rising is good for stocks (green)
 const mNum = dp => v => v.toLocaleString('en-US', {minimumFractionDigits: dp, maximumFractionDigits: dp});
 const mPct = (a, b) => `${sgn(a - b)}${Math.abs((a / b - 1) * 100).toFixed(2)}%`;
 const mMove = dp => (a, b) => `${sgn(a - b)}${Math.abs(a - b).toFixed(2)} (${sgn(a - b)}${Math.abs((a / b - 1) * 100).toFixed(dp)}%)`;
@@ -898,10 +904,12 @@ const MSTRIP = [
   {sym: '^NDX', live: '.NDX', label: 'NDX', name: 'Nasdaq-100 index', up: true, fmt: mNum(0), chg: mPct},
   {sym: '^GSPC', live: '.SPX', label: 'SPX', name: 'S&amp;P 500 index', up: true, fmt: mNum(0), chg: mPct},
   {sym: '^SOX', live: '.SOX', label: 'SOX', name: 'Semiconductor index', up: true, fmt: mNum(0), chg: mPct},
+  {sym: 'IWM', live: 'IWM', label: 'IWM', name: 'Russell 2000 ETF (small caps)', up: true, fmt: mNum(2), chg: mPct},
+  {sym: 'DIA', live: 'DIA', label: 'DIA', name: 'Dow Jones Industrial Average ETF', up: true, fmt: mNum(2), chg: mPct},
   {sym: '$VIX', live: '.VIX', label: 'VIX', name: 'CBOE volatility index', fmt: mNum(2), chg: mMove(1)},
   {sym: '^TNX', live: 'US10Y', label: '10Y', name: '10-year Treasury yield', fmt: mYield, chg: mBp},
-  {sym: null, live: 'US2Y', label: '2Y', name: '2-year Treasury yield', fmt: mYield, chg: mBp},
   {sym: '/DX', live: '.DXY', label: 'DXY', name: 'US dollar index', fmt: mNum(2), chg: mMove(2)},
+  {sym: '/GC', live: 'XAU=', label: 'GOLD', name: 'Gold, spot price per ounce in US dollars', up: true, fmt: mNum(0), chg: mPct},
   {sym: 'BTC-USD', live: 'BTC.CM=', label: 'BTC', name: 'Bitcoin in US dollars', up: true, fmt: mNum(0), chg: mPct},
 ];
 function sgn(x) { return x > 0 ? '+' : x < 0 ? '−' : ''; }
@@ -913,6 +921,14 @@ async function liveMacro() {   // {'.VIX': {a: last, b: previous close, when}}; 
   }
   return out;
 }
+// The strip stands still when every price fits; otherwise it scrolls in a loop (a second copy follows the first; hovering pauses it)
+function fitMacroStrip() {
+  const el = $('#mstrip'), v = el.querySelector('.mview'); if (!v) return;
+  const w = v.querySelector('.mset').offsetWidth, room = el.clientWidth - el.querySelector('.note').offsetWidth - 12, run = w - 15 > room;
+  if (run && !v.classList.contains('run')) v.style.setProperty('--mdur', Math.round(w / 45) + 's');   // about 45 pixels a second
+  v.classList.toggle('run', run);
+}
+addEventListener('resize', fitMacroStrip);
 let macroBusy = false;
 async function loadMacroStrip() {
   if (macroBusy) return;
@@ -925,7 +941,6 @@ async function loadMacroStrip() {
         let q = live[m.live];
         if (q) nLive++;
         else {
-          if (!m.sym) throw new Error('no backup source');
           const j = await fetchJSON(CONFIG.YAHOO_PROXY + '/history/' + enc(m.sym) + '?bars=3', 20000);
           const c = (j.closes || []).filter(fin); if (c.length < 2) throw new Error('no data');
           q = {a: c[c.length - 1], b: c[c.length - 2], old: true, when: j.lastT ? new Date(j.lastT).toLocaleString('en-US', {weekday: 'short', hour: 'numeric', minute: '2-digit'}) : ''};
@@ -936,7 +951,11 @@ async function loadMacroStrip() {
           }<b>${m.label}</b><span class="v">${m.fmt(a)}</span><span class="c ${d < 1e-9 ? 'd' : (a > b) === !!m.up ? 'g' : 'r'}">${m.chg(a, b)}</span></span>`;
       } catch (e) { return `<span class="mi" title="${m.name}: no data"><b>${m.label}</b><span class="d">—</span></span>`; }
     }));
-    $('#mstrip').innerHTML = out.join('') + `<span class="note">${nLive && nOld ? 'some prices delayed' : nLive ? 'real-time · CNBC' : 'delayed · Yahoo'}</span>`;
+    const el = $('#mstrip');
+    if (!el.querySelector('.mtrack')) el.innerHTML = '<div class="mview"><div class="mtrack"><div class="mset"></div><div class="mset" aria-hidden="true"></div></div></div><span class="note"></span>';
+    el.querySelectorAll('.mset').forEach(s => { s.innerHTML = out.join(''); });   // only the prices are replaced, so a running scroll doesn't jump
+    el.querySelector('.note').textContent = nLive && nOld ? 'some prices delayed' : nLive ? 'real-time · CNBC' : 'delayed · Yahoo';
+    fitMacroStrip();
   } finally { macroBusy = false; }
 }
 
