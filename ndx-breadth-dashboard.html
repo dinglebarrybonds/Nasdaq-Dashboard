@@ -24,7 +24,7 @@ a{color:var(--blue);text-decoration:none} a:hover{text-decoration:underline}
 .mview.run .mtrack{animation:mrun var(--mdur,40s) linear infinite}.mview.run:hover .mtrack{animation-play-state:paused}
 @keyframes mrun{to{transform:translateX(-50%)}}
 @media (prefers-reduced-motion:reduce){.mview.run{overflow-x:auto;color-scheme:dark;scrollbar-width:thin}.mview.run .mtrack{animation:none}.mview.run .mset+.mset{display:none}}
-header{position:sticky;top:0;z-index:20;background:#0d1118;border-bottom:1px solid var(--line);padding:8px 12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+header{position:sticky;top:0;z-index:20;background:#0d1118;border-bottom:1px solid var(--line);padding:8px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 header h1{font-size:14px;letter-spacing:.06em;margin:0 8px 0 0;font-weight:700}
 .badge{padding:2px 8px;border-radius:3px;font-weight:700;font-size:11px;letter-spacing:.04em}
 .badge.live{padding:0;font-weight:400;letter-spacing:0;color:#fff}
@@ -32,11 +32,11 @@ header h1{font-size:14px;letter-spacing:.06em;margin:0 8px 0 0;font-weight:700}
 .badge.loading{background:var(--yellow-bg);color:var(--yellow);border:1px solid var(--yellow)}
 html{color-scheme:dark}
 #credit{color:var(--dim);font-size:11px;margin-right:6px} #credit #updated,#credit #ver{color:#b8c2d0}
-#asof{color:var(--dim)} #progress{color:var(--yellow)}
+#asof{color:var(--dim)} #progress{color:var(--yellow)} #progress:empty{display:none}
 select,button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:3px;padding:3px 8px;font:inherit;cursor:pointer}
 button:hover{border-color:#3a4558}
 .spacer{flex:1}
-.hgrp{display:flex;gap:10px;align-items:center;white-space:nowrap;margin-left:auto}
+.hgrp{display:flex;gap:8px;align-items:center;white-space:nowrap;margin-left:auto}
 #sectionsBar{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:6px 12px;border-bottom:1px solid var(--line);background:#0d1118}
 #sectionsBar .lbl{color:var(--dim);font-weight:700;letter-spacing:.06em;margin-right:4px}
 #sectionsBar button{font-size:11px;padding:2px 7px;color:var(--dim)}
@@ -193,14 +193,14 @@ header #nqUpd span{flex:1}
 <body>
 <header>
   <h1>Nasdaq-Dashboard</h1>
-  <span id="credit" title="Date of the latest dashboard update">Made by Dinglebarrybonds · updated <span id="updated">Dec 19, 2026</span> <span id="ver" data-build="39"></span></span>
+  <span id="credit" title="Date of the latest dashboard update">Made by Dinglebarrybonds · updated <span id="updated">Dec 19, 2026</span> <span id="ver" data-build="40"></span></span>
   <span id="srcBadge" class="badge loading">LOADING</span>
   <span id="asof"></span>
   <span id="progress"></span>
   <span class="spacer"></span>
-  <select id="sourceSel" title="Where the price data comes from. To choose the one the dashboard opens with, click Connect live data, then Make default.">
-    <option value="alpaca">Alpaca (live, free) · Recommended</option>
-    <option value="yahoo">Yahoo (delayed, no login)</option>
+  <select id="sourceSel" title="Where the price data comes from. ✓ = your default, the one the dashboard opens with. To change it, click Connect live data, then Make default.">
+    <option value="alpaca">Alpaca (live)</option>
+    <option value="yahoo">Yahoo (delayed)</option>
     <option value="webull">Webull (live)</option>
     <option value="schwab">Schwab (live)</option>
   </select>
@@ -740,7 +740,7 @@ const defaultSource = () => load('defSource', '') || load('source', 'yahoo');
 function drawDefault() {   // mark the default source in the window and in the list
   const d = defaultSource();
   document.querySelectorAll('#conn .def').forEach(b => { const on = b.dataset.def === d; b.textContent = on ? '✓ Default' : 'Make default'; b.classList.toggle('on', on); });
-  for (const o of $('#sourceSel').options) { o.dataset.name = o.dataset.name || o.text; const t = o.dataset.name + (o.value === d ? ' ✓ default' : ''); if (o.text !== t) o.text = t; }
+  for (const o of $('#sourceSel').options) { o.dataset.name = o.dataset.name || o.text; const t = o.dataset.name + (o.value === d ? ' ✓' : ''); if (o.text !== t) o.text = t; }
 }
 function makeDefault(src) {
   if (src === defaultSource() && load('defSource', '')) return;
@@ -825,7 +825,7 @@ async function loadDaily() {
   }
   if (failed.length) toast('No data for: ' + failed.join(', '), '', 9000);
   S.dailyBase = out; S.daily = {...out}; S.dailyT = Date.now(); applyLive(); setBadge();
-  $('#asof').textContent = 'as of ' + new Date().toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'}) + ' · last daily bar ' + (lastT ? new Date(lastT).toLocaleDateString('en-US', {month: 'short', day: 'numeric'}) : '?');
+  $('#asof').textContent = 'as of ' + new Date().toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'}) + ' · daily bar ' + (lastT ? new Date(lastT).toLocaleDateString('en-US', {month: 'short', day: 'numeric'}) : '?');
   renderDaily();
   loadDayRanges();
 }
