@@ -164,6 +164,9 @@ ul.mb-pts{margin:3px 0 0 16px;padding:0} ul.mb-pts li{margin:1px 0}
 #evpop button{margin-top:14px;padding:6px 18px;font-size:14px}
 #evpop .x{position:absolute;top:6px;right:8px;margin:0;padding:0;width:32px;height:32px;font-size:26px;line-height:1;background:none;border:0;color:#c3ccd9;cursor:pointer}
 #evpop .x:hover{color:#fff}
+/* the app's update bar: first row of the sticky header (the app places it at the bottom of the window) */
+header #nqUpd{position:static!important;transform:none!important;order:-1;flex:0 0 100%;max-width:none!important;box-shadow:none!important;padding:7px 12px!important}
+header #nqUpd span{flex:1}
 .toast.err{border-left-color:var(--red)} .toast.up{border-left-color:var(--green)} .toast.dn{border-left-color:var(--red)}
 </style>
 </head>
@@ -188,6 +191,9 @@ ul.mb-pts{margin:3px 0 0 16px;padding:0} ul.mb-pts li{margin:1px 0}
   <a href="morning-brief-dashboard.html" target="_blank" title="Open the morning brief full-screen in a new tab" style="border:1px solid var(--line);border-radius:3px;padding:3px 8px">Full brief ↗</a>
   <div id="mstrip" class="mstrip"><span class="d">VIX · 10Y · DXY loading…</span></div>
 </header>
+<script>
+new MutationObserver(() => { const u = document.querySelector('body > #nqUpd'); if (u) document.querySelector('header').prepend(u); }).observe(document.body, {childList: true});
+</script>
 <div id="sectionsBar"><span class="lbl">SECTIONS</span></div>
 <main id="main"></main>
 <div id="evpop" role="alertdialog" aria-modal="true" aria-labelledby="evpopWhen"><div class="box"><button type="button" id="evpopX" class="x" title="Close" aria-label="Close">×</button><div class="when" id="evpopWhen"></div><div class="cd" id="evpopCd"></div><div id="evpopList"></div><button type="button" id="evpopOk">Dismiss (Esc)</button></div></div>
