@@ -6,7 +6,7 @@
 // Two ways to run it:
 //  - Installed (from the GitHub Release): everything it needs is in the install folder.
 //  - From source (npm start in app/): uses the files in the folder above and your own Python 3.10+.
-const { app, BrowserWindow, shell, dialog, ipcMain, powerMonitor } = require('electron');
+const { app, BrowserWindow, shell, dialog, ipcMain, nativeTheme, powerMonitor } = require('electron');
 const { spawn, spawnSync } = require('child_process');
 const path = require('path');
 const fs = require('fs');
@@ -20,6 +20,7 @@ const RAW = testUrl(process.env.NQ_UPDATE_URL) || `https://raw.githubusercontent
 const TEST_FEED = testUrl(process.env.NQ_UPDATE_FEED);
 const PACKED = app.isPackaged;
 const UPDATES_ON = PACKED || process.env.NQ_UPDATE_TEST === '1';
+const MAC = process.platform === 'darwin';
 
 const BUNDLED = PACKED ? path.join(process.resourcesPath, 'content') : path.join(__dirname, '..');
 const USER_CONTENT = () => path.join(app.getPath('userData'), 'content');
@@ -27,11 +28,11 @@ const ICON = path.join(BUNDLED, 'dashboard.ico');
 const LOG_DIR = () => (PACKED ? path.join(app.getPath('userData'), 'logs') : path.join(__dirname, 'logs'));
 
 const PROXIES = [
-  { name: 'Yahoo proxy', dir: path.join(BUNDLED, 'yahoo-proxy'), port: 3002 },
+  { name: 'Yahoo proxy', dir: 'yahoo-proxy', port: 3002 },
   // These wait quietly until the user connects an account on their setup page
-  { name: 'Alpaca proxy', dir: path.join(BUNDLED, 'alpaca-proxy'), port: 3004 },
-  { name: 'Webull proxy', dir: path.join(BUNDLED, 'webull-proxy'), port: 3001 },
-  { name: 'Schwab proxy', dir: path.join(BUNDLED, 'schwab-proxy'), port: 3003 },
+  { name: 'Alpaca proxy', dir: 'alpaca-proxy', port: 3004 },
+  { name: 'Webull proxy', dir: 'webull-proxy', port: 3001 },
+  { name: 'Schwab proxy', dir: 'schwab-proxy', port: 3003 },
 ];
 
 let win = null;
@@ -41,7 +42,8 @@ let barHidden = false;    // the user clicked Later
 let pagesWaiting = null;  // new pages are saved; the open window still shows the old ones
 const started = new Map();   // proxy name -> child process this app started
 
-app.setAppUserModelId('NQDashboard.Share');
+if (MAC) nativeTheme.themeSource = 'dark';   // dark title bar to match the dashboard
+else app.setAppUserModelId('NQDashboard.Share');
 // own settings folder, so it never mixes with a from-source copy on the same computer
 if (PACKED) app.setPath('userData', path.join(app.getPath('appData'), 'NQ-Dashboard'));
 
@@ -66,9 +68,25 @@ function contentDir() {
 }
 
 /* ---------------- Python + proxies ---------------- */
+// On a Mac nothing may be written inside the app itself, so the helpers run from a copy in the user's
+// own folder. The copy is refreshed when the app version changes; their saved data stays.
+let helperRoot = BUNDLED;
+function prepareHelpers() {
+  if (!MAC || !PACKED) return;
+  const dest = path.join(app.getPath('userData'), 'helpers'), mark = path.join(dest, 'app-version.txt');
+  try {
+    let have = '';
+    try { have = fs.readFileSync(mark, 'utf8'); } catch (e) { /* first start */ }
+    if (have !== app.getVersion()) {
+      for (const p of PROXIES) fs.cpSync(path.join(BUNDLED, p.dir), path.join(dest, p.dir), { recursive: true, force: true });
+      fs.writeFileSync(mark, app.getVersion());
+    }
+    helperRoot = dest;
+  } catch (e) { ulog(`helpers: ${e.message}`); }
+}
 function findPython() {
   if (PACKED) {
-    const exe = path.join(process.resourcesPath, 'python', 'python.exe');
+    const exe = MAC ? path.join(process.resourcesPath, 'python', 'bin', 'python3') : path.join(process.resourcesPath, 'python', 'python.exe');
     return fs.existsSync(exe) ? { cmd: exe, pre: [] } : null;
   }
   const candidates = [
@@ -111,10 +129,11 @@ function startProxy(p, py, attempt = 1) {
   const log = fs.createWriteStream(path.join(LOG_DIR(), p.name.split(' ')[0].toLowerCase() + '.log'), { flags: 'a' });
   log.write(`\n===== ${new Date().toLocaleString()} starting ${p.name} (attempt ${attempt}) =====\n`);
   const child = spawn(py.cmd, [...py.pre, '-u', 'server.py'], {
-    cwd: p.dir, windowsHide: true, env: { ...process.env, PYTHONIOENCODING: 'utf-8', ...(PACKED ? { NQ_DATA_DIR: path.join(app.getPath('userData'), 'accounts') } : {}) },
+    cwd: path.join(helperRoot, p.dir), windowsHide: true, env: { ...process.env, PYTHONIOENCODING: 'utf-8', ...(MAC ? { PYTHONDONTWRITEBYTECODE: '1' } : {}), ...(PACKED ? { NQ_DATA_DIR: path.join(app.getPath('userData'), 'accounts') } : {}) },
   });
   child.stdout.pipe(log, { end: false });
   child.stderr.pipe(log, { end: false });
+  child.on('error', e => log.write(`----- ${p.name} could not start: ${e.message} -----\n`));
   started.set(p.name, child);
   child.on('exit', async code => {
     log.write(`----- ${p.name} exited with code ${code} -----\n`);
@@ -126,6 +145,7 @@ function startProxy(p, py, attempt = 1) {
 }
 
 async function startProxies() {
+  prepareHelpers();
   const py = findPython();
   const status = [];
   for (const p of PROXIES) {
@@ -141,6 +161,7 @@ async function startProxies() {
 
 function stopProxies() {
   for (const [, child] of started) {
+    if (process.platform !== 'win32') { child.kill('SIGKILL'); continue; }
     // wait for each one to end, so an update can replace the files it was using
     try { spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true, timeout: 5000 }); } catch (e) { /* already gone */ }
   }
@@ -151,7 +172,8 @@ function stopProxies() {
    Pages (most updates): downloaded and checked, then shown the next time the app opens. If it is already
    open, the window reloads once nobody is using the computer and the stock market is closed.
    App (rare, needs an installer): downloaded in the background by electron-updater, which checks the
-   file against the release's SHA-512, and installed quietly when the app closes. */
+   file against the release's SHA-512, and installed quietly when the app closes.
+   On a Mac an app can only replace itself with a paid Apple signature, so there the bar links to the download. */
 function ulog(msg) {
   try { fs.mkdirSync(LOG_DIR(), { recursive: true }); fs.appendFileSync(path.join(LOG_DIR(), 'update.log'), `${new Date().toLocaleString()} ${msg}\n`); } catch (e) { /* ignore */ }
 }
@@ -220,9 +242,13 @@ function reloadWhenQuiet() {
   if (pagesWaiting && win && !marketHours() && powerMonitor.getSystemIdleTime() >= (TEST_FEED ? 0 : 120)) showDashboard().catch(() => {});
 }
 
+async function macUpdate() {   // the version number of a newer Mac download, or ''
+  const r = JSON.parse((await get(`https://api.github.com/repos/${REPO}/releases/latest`)).toString('utf8')), v = String(r.tag_name || '').replace(/^v/, '');
+  return (r.assets || []).some(a => /\.dmg$/.test(a.name)) && cmpVer(v, app.getVersion()) > 0 ? v : '';
+}
 let updater = null;
 function setUpUpdater() {
-  if (!PACKED) return;
+  if (!PACKED || MAC) return;
   try {
     updater = require('electron-updater').autoUpdater;
     updater.logger = null;
@@ -233,13 +259,17 @@ function setUpUpdater() {
     updater.on('error', e => ulog(`app: ${String((e && e.message) || e).split('\n')[0].slice(0, 200)}`));
   } catch (e) { updater = null; ulog(`app updater: ${e.message}`); }
 }
-function checkApp() { if (updater && !appReady) updater.checkForUpdates().catch(() => {}); }   // errors are logged above
+function checkApp() {
+  if (MAC && PACKED && !appReady) { macUpdate().then(v => { if (v) { appReady = v; showBanner(); } }).catch(e => ulog(`app: ${e.message}`)); return; }
+  if (updater && !appReady) updater.checkForUpdates().catch(() => {});   // errors are logged above
+}
 
 // The Refresh button: look for new pages and a new app version now, and show new pages right away.
 async function checkNow() {
   const out = { pages: 'same', app: 'same', version: '' };
   const app1 = (async () => {
     if (appReady) { barHidden = false; showBanner(); return { app: 'ready', version: appReady }; }
+    if (MAC && PACKED) { const v = await macUpdate(); if (!v) return {}; appReady = v; barHidden = false; showBanner(); return { app: 'ready', version: v }; }
     if (!updater) return {};
     const r = await updater.checkForUpdates(), v = r && r.updateInfo && r.updateInfo.version;
     return v && cmpVer(v, app.getVersion()) > 0 ? { app: 'downloading', version: v } : {};
@@ -254,7 +284,7 @@ async function checkNow() {
 
 function showBanner() {
   if (!win || win.isDestroyed() || !appReady || barHidden) return;
-  const msg = `Nasdaq Dashboard ${appReady} is ready. It installs by itself when you close the app.`;
+  const msg = MAC ? `Nasdaq Dashboard ${appReady} is out. Download it and drag it into Applications to replace this one.` : `Nasdaq Dashboard ${appReady} is ready. It installs by itself when you close the app.`;
   const js = `(() => {
     if (document.getElementById('nqUpd')) return;
     const d = document.createElement('div'); d.id = 'nqUpd';
@@ -263,14 +293,14 @@ function showBanner() {
     const mk = (label, primary, fn) => { const b = document.createElement('button'); b.textContent = label;
       b.style.cssText = 'border:0;border-radius:5px;padding:5px 12px;cursor:pointer;font:600 12px Segoe UI,sans-serif;' + (primary ? 'background:#3b82f6;color:#fff' : 'background:#273244;color:#cbd5e1');
       b.onclick = fn; d.appendChild(b); return b; };
-    const now = mk('Restart now', true, () => { now.textContent = 'Restarting…'; now.disabled = true; window.nqUpdate.now(); });
+    const now = mk(${JSON.stringify(MAC ? 'Download' : 'Restart now')}, true, () => { ${MAC ? '' : "now.textContent = 'Restarting…'; now.disabled = true;"} window.nqUpdate.now(); });
     mk('Later', false, () => { d.remove(); window.nqUpdate.later(); });
     document.body.appendChild(d);
   })()`;
   win.webContents.executeJavaScript(js).catch(() => {});
 }
 
-ipcMain.on('nq-update-now', () => { if (updater && appReady) updater.quitAndInstall(true, true); });   // quiet install, then reopen
+ipcMain.on('nq-update-now', () => { if (MAC) shell.openExternal(`https://github.com/${REPO}/releases/latest`); else if (updater && appReady) updater.quitAndInstall(true, true); });   // quiet install, then reopen
 ipcMain.handle('nq-check', checkNow);
 ipcMain.on('nq-update-later', () => { barHidden = true; });
 
@@ -287,7 +317,7 @@ function saveState() {
 
 function windowOptions(extra = {}) {
   return {
-    icon: ICON,
+    ...(MAC ? {} : { icon: ICON }),
     backgroundColor: '#0b0f16',
     autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: path.join(__dirname, 'preload.js') },

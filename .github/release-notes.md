@@ -9,6 +9,21 @@
 
 **Updating from 1.2.0 or older?** Close the app first, then run this installer once. You don't need to uninstall. From version 1.3.0 on, the app keeps itself up to date.
 
+## How to install (Mac)
+
+Needs macOS 13 (Ventura) or newer.
+
+1. Under **Assets** below, download the file for your Mac:
+   - Apple chip (M1 or newer): the file with **Mac-arm64** in its name
+   - Intel: the file with **Mac-x64** in its name
+
+   Not sure which one you have? Click the Apple menu, then **About This Mac**. It says either "Chip: Apple M..." or "Processor: Intel".
+2. Open the file and drag **Nasdaq Dashboard** into **Applications**.
+3. Open it from Applications. The first time, your Mac says it can't verify the app, because the app doesn't have a paid Apple signature. Click **Done** (not Move to Trash).
+4. Open **System Settings**, then **Privacy & Security**, and scroll down to Security. Click **Open Anyway** next to Nasdaq Dashboard and confirm with your password. You only do this once for each version you install.
+
+The Mac version is new in 1.4.0.
+
 ## Good to know
 
 - It works right away with Yahoo prices, which are delayed about 10 to 15 minutes. You don't need an account.

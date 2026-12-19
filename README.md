@@ -6,7 +6,7 @@ Made by Dinglebarrybonds. Free to use. This is not investment advice.
 
 ## What's in it
 
-- **Morning brief**: one calendar with this week's economic events and earnings, today's releases with results and a bullish / neutral / bearish rating for each release, a quick "what to watch today" prep, and the main stories with the day's top headlines inside the topic they belong to (click a headline to read it). It updates several times each weekday morning (about 5:30, 8:35, 9:46, 10:01 and 11:31 AM ET) and on Saturdays and Sundays (about 5:00 AM and 6:01 PM ET).
+- **Morning brief**: one calendar with this week's economic events and earnings, today's releases with results and a bullish / neutral / bearish rating for each release, a quick "what to watch today" prep, and the main stories with the day's top headlines inside the topic they belong to (click a headline to read it). It updates several times each weekday.
 - **Economy and earnings**: the key reports (inflation, jobs, jobless claims, retail sales, GDP and the ISM surveys; click one for what happened, why it matters and how it has moved over the past year), and one list of this quarter's large earnings reports (results, estimates and stock move); click a company for the full takeaways.
 - **Breadth**: how many Nasdaq-100 stocks are above their 20, 50 and 200-day averages, with a 90-day history, and how many are above the previous day's high, below its low, or inside the range. It also shows where the index futures (NQ, ES, RTY, YM), gold, oil, the 10-year note, VIX futures and the dollar index sit against the same averages.
 - **Leaders and laggards**: advancers and decliners plus a heat map.
@@ -23,14 +23,28 @@ It works right away with Yahoo Finance prices, which are delayed about 10 to 15 
 
 Everything it needs, including Python, is inside the app.
 
+## Install (Mac)
+
+Needs macOS 13 (Ventura) or newer.
+
+1. Open the **Releases** page of this repository and download the file for your Mac:
+   - Apple chip (M1 or newer): `Nasdaq-Dashboard-Mac-arm64-<version>.dmg`
+   - Intel: `Nasdaq-Dashboard-Mac-x64-<version>.dmg`
+
+   Not sure which one you have? Click the Apple menu, then **About This Mac**. It says either "Chip: Apple M..." or "Processor: Intel".
+2. Open the file and drag **Nasdaq Dashboard** into **Applications**.
+3. Open it from Applications. The first time, your Mac says it can't verify the app, because the app doesn't have a paid Apple signature. Click **Done** (not Move to Trash).
+4. Open **System Settings**, then **Privacy & Security**, and scroll down to Security. Click **Open Anyway** next to Nasdaq Dashboard and confirm with your password. You only do this once for each version you install.
+
 ## Updates
 
-The app keeps itself up to date. You don't have to click anything.
+On Windows the app keeps itself up to date and you don't have to click anything. On a Mac the dashboard updates itself the same way, and only the rare bigger app update is a download.
 
 - **Dashboard changes** are downloaded from this repository when the app opens, and every hour after that. If the app is already open, the new version shows once the computer is idle and the market is closed, or the next time you open it.
-- **Bigger app updates** download in the background and install when you close the app. A bar at the top tells you when one is ready. Click **Restart now** if you don't want to wait.
-- Every download is checked before it's used.
-- Version 1.2.0 and older can't install app updates by themselves. Download the newest installer once from the Releases page.
+- **Bigger app updates (Windows)** download in the background and install when you close the app. A bar at the top tells you when one is ready. Click **Restart now** if you don't want to wait.
+- **Bigger app updates (Mac)**: a bar at the top tells you when one is out. Click **Download**, then drag the new version into Applications to replace the old one. Your settings stay.
+- Every automatic download is checked before it's used.
+- Windows version 1.2.0 and older can't install app updates by themselves. Download the newest installer once from the Releases page.
 
 ## Run from source (Windows, Mac or Linux)
 
@@ -60,7 +74,7 @@ Live prices come from one exchange (IEX), so they can be a few cents off the ful
 - **Webull**: full-market prices and volume. Needs a Webull brokerage account, API approval (1 to 2 business days or more) and a market data subscription for OpenAPI. You enter the key once.
 - **Charles Schwab**: needs a Schwab brokerage account and an approved developer app (can take a few days). Schwab makes you sign in again every 7 days.
 
-Your keys are saved only on your computer, encrypted on Windows. The dashboard reads prices only and has no code for orders or account details. Never share your keys or paste them into a chat.
+Your keys are saved only on your computer. On Windows they are encrypted. On a Mac they are in a file that only your user account can open. The dashboard reads prices only and has no code for orders or account details. Never share your keys or paste them into a chat.
 
 From source, run `alpaca-proxy/start-alpaca.bat`, `webull-proxy/start-webull.bat` or `schwab-proxy/start-schwab.bat` the first time.
 

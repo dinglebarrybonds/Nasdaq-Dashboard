@@ -1,6 +1,6 @@
-# Builds the Windows installer from this repository's source and attaches it to a GitHub Release.
+# Builds the Windows installer and the Mac downloads from this repository's source and attaches it to a GitHub Release.
 # Runs when a tag like v1.0.0 is pushed (the publish script does that), or by hand from the Actions tab.
-name: Build Windows app
+name: Build the apps
 
 on:
   push:
@@ -11,7 +11,7 @@ permissions:
   contents: write
 
 jobs:
-  build:
+  windows:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -66,3 +66,65 @@ jobs:
         with:
           name: Nasdaq-Dashboard-installer
           path: app/dist/*.exe
+
+  mac:
+    needs: windows   # the Windows job creates the release; the Mac downloads are added to it
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-15, arch: arm64, py: aarch64, sha: 608715a9847420a9928bdf8d2fb8138b85fdd688880a5f957c25513160597255 }
+          - { runner: macos-15-intel, arch: x64, py: x86_64, sha: c6383b7e07bfda82bde259e716b1a66b57e794601bc883c4a60a14d5685fa995 }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Download Python (standalone build, checked against its SHA-256)
+        run: |
+          curl -fsSL -o python.tar.gz "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.12.16%2B20261215-${{ matrix.py }}-apple-darwin-install_only_stripped.tar.gz"
+          echo "${{ matrix.sha }}  python.tar.gz" | shasum -a 256 -c -
+          mkdir -p build && tar -xzf python.tar.gz -C build
+          build/python/bin/python3 --version
+
+      - name: Add the Webull SDK to the bundled Python
+        run: |
+          build/python/bin/python3 -m pip install --prefer-binary webull-openapi-python-sdk==3.1.3
+          build/python/bin/python3 -c "from webull.core.client import ApiClient; from webull.data.data_client import DataClient; print('Webull SDK loads')"
+          rm -rf build/python/include build/python/share build/python/lib/tcl* build/python/lib/tk* build/python/lib/itcl* build/python/lib/thread* build/python/lib/python3.12/{test,idlelib,tkinter,ensurepip}
+          find build/python -name __pycache__ -type d -prune -exec rm -rf {} +
+
+      - name: Install build tools
+        working-directory: app
+        run: npm ci
+
+      - name: Build the disk image
+        working-directory: app
+        run: npm run dist:mac
+
+      - name: Test the finished app the way a user would get it
+        run: bash .github/workflows/test-mac.sh
+
+      - name: Keep the test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mac-test-${{ matrix.arch }}
+          path: mac-test/
+
+      - name: Attach the Mac download to the release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: app/dist/*.dmg
+          fail_on_unmatched_files: true
+          body_path: .github/release-notes.md
+
+      - name: Keep the Mac download as a build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nasdaq-Dashboard-Mac-${{ matrix.arch }}
+          path: app/dist/*.dmg

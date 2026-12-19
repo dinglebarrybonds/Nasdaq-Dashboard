@@ -23,6 +23,7 @@ Handy keys
 
 Logs
 - Installed app: %APPDATA%\NQ-Dashboard\logs\yahoo.log
+- Installed on a Mac: ~/Library/Application Support/NQ-Dashboard/logs/yahoo.log
 - From source: app\logs\yahoo.log
 
 Build the installer yourself

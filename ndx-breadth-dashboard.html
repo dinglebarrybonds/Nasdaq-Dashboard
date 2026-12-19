@@ -23,7 +23,7 @@ a{color:var(--blue);text-decoration:none} a:hover{text-decoration:underline}
 .mset+.mset{display:none}.mview.run .mset+.mset{display:flex}
 .mview.run .mtrack{animation:mrun var(--mdur,40s) linear infinite}.mview.run:hover .mtrack{animation-play-state:paused}
 @keyframes mrun{to{transform:translateX(-50%)}}
-@media (prefers-reduced-motion:reduce){.mview.run{overflow-x:auto}.mview.run .mtrack{animation:none}.mview.run .mset+.mset{display:none}}
+@media (prefers-reduced-motion:reduce){.mview.run{overflow-x:auto;color-scheme:dark;scrollbar-width:thin}.mview.run .mtrack{animation:none}.mview.run .mset+.mset{display:none}}
 header{position:sticky;top:0;z-index:20;background:#0d1118;border-bottom:1px solid var(--line);padding:8px 12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 header h1{font-size:14px;letter-spacing:.06em;margin:0 8px 0 0;font-weight:700}
 .badge{padding:2px 8px;border-radius:3px;font-weight:700;font-size:11px;letter-spacing:.04em}
