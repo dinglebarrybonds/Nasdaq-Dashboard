@@ -7,9 +7,11 @@ Endpoints
   GET /api/history/{SYM}?bars=300            daily closes (/VX = VIX futures, from Cboe)
   GET /api/intraday/{SYM}?bars=400&tf=2      tf-minute closes + key levels
   GET /api/hourly/{SYM}?bars=250&tf=1h       OHLCV candles (1m 5m 15m 30m 1h 4h 1d 1w)
+  GET /api/weights                           Nasdaq-100 index weights, read once a day
   GET /api/news?limit=60                     RSS headlines (feeds in config.json)
   GET /api/sentiment                         Stocktwits sentiment (symbols in config.json)
 """
+import html
 import json
 import os
 import re
@@ -407,6 +409,51 @@ def get_hourly(sym, bars, tf):
     return {"candles": hit[-bars:], "source": "yahoo"}
 
 
+# ---------- Nasdaq-100 index weights ----------
+# The index uses its own capped weights, not plain market cap. Invesco publishes the holdings of QQQ, the fund that
+# tracks the index, once a day. Read once per day (the day turns at 8 AM ET) and kept on disk.
+WEIGHTS_URL = ("https://dng-api.invesco.com/cache/v1/accounts/en_US/shareclasses/QQQ/holdings/fund"
+               "?idType=ticker&interval=monthly&productType=ETF")
+WEIGHTS_PATH = os.path.join(CACHE_DIR, "weights.json")
+SAME_COMPANY = {"GOOG": "GOOGL"}   # two share classes count as one company
+_weights_lock = threading.Lock()
+
+
+def get_weights():
+    day = (to_et(int(time.time() * 1000)) - timedelta(hours=8)).date().isoformat()
+    with _weights_lock:
+        saved = None
+        try:
+            with open(WEIGHTS_PATH, encoding="utf-8") as fh:
+                saved = json.load(fh)
+        except Exception:
+            pass
+        if saved and saved.get("checked") == day:
+            return saved
+        try:
+            data = json.loads(http_get(WEIGHTS_URL))
+            got, names = {}, {}
+            for h in data["holdings"]:
+                sym, w = h.get("ticker"), h.get("percentageOfTotalNetAssets")
+                if not sym or not w or w <= 0 or h.get("securityTypeCode") in ("CURR", "CURRCOL", "IFUT", "SYN"):
+                    continue
+                sym = SAME_COMPANY.get(sym, sym)
+                got[sym] = got.get(sym, 0) + w
+                names.setdefault(sym, html.unescape(h.get("issuerName") or sym))
+            if len(got) < 90 or not 95 <= sum(got.values()) <= 102:
+                raise ValueError(f"weights look wrong ({len(got)} companies, {sum(got.values()):.1f}%)")
+            out = {"checked": day, "date": data["effectiveDate"], "source": "Invesco QQQ holdings",
+                   "items": [[k, round(v, 4), names[k]] for k, v in sorted(got.items(), key=lambda x: -x[1])]}
+            with open(WEIGHTS_PATH, "w", encoding="utf-8") as fh:
+                json.dump(out, fh)
+            return out
+        except Exception as e:
+            if saved:
+                log(f"  weights: {str(e)[:100]}; using the ones from {saved.get('date')}")
+                return saved
+            raise
+
+
 # ---------- news ----------
 def _strip_html(s):
     s = re.sub(r"<[^>]+>", " ", s or "")
@@ -632,6 +679,8 @@ class Handler(BaseHTTPRequestHandler):
                 out = get_intraday(sym, int(q("bars", "400")), int(q("tf", "2")))
             elif ep == "hourly":
                 out = get_hourly(sym, int(q("bars", "250")), q("tf", "1h"))
+            elif ep == "weights":
+                out = get_weights()
             elif ep == "news":
                 out = get_news(int(q("limit", "60")))
             elif ep == "sentiment":

@@ -40,7 +40,6 @@ main{padding:10px;display:flex;flex-direction:column;gap:10px}
 .panel>.ph h2{margin:0;font-size:11.5px;letter-spacing:.07em;font-weight:700}
 .panel>.ph .st{color:var(--dim);font-size:11px;margin-left:auto}
 .panel>.pb{padding:10px}
-.panel.joined{margin-top:-11px;border-top:0;border-radius:0 0 4px 4px}   /* levels hangs under intraday: one Charts section */
 .empty{color:var(--dim);padding:8px}
 /* breadth cards */
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
@@ -78,11 +77,6 @@ th.adth{cursor:pointer;user-select:none;position:sticky;top:0;background:var(--p
 th.adth:hover{color:#fff}
 th.adth.on{color:#60a5fa}
 .heat b{font-family:var(--mono);font-size:11px} .heat span{font-family:var(--mono);font-size:10.5px;opacity:.9}
-/* intraday */
-.igrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:8px}
-.icard{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:6px}
-.icard .top{display:flex;gap:6px;align-items:baseline;margin-bottom:2px}
-.icard svg{display:block;width:100%;height:auto}
 .legend{display:flex;gap:12px;color:var(--dim);font-size:11px;margin-bottom:6px;flex-wrap:wrap}
 .legend i{display:inline-block;width:14px;height:2px;vertical-align:middle;margin-right:4px}
 /* alerts */
@@ -94,9 +88,12 @@ th.adth.on{color:#60a5fa}
 .split{display:grid;grid-template-columns:2fr 1fr;gap:10px}
 @media (max-width:900px){.split{grid-template-columns:1fr}}
 /* levels */
-.lgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(560px,1fr));gap:8px}
+.lgrid{display:grid;gap:8px}
 .lcard{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:6px}
-.lcard .top{display:flex;gap:6px;align-items:center;margin-bottom:4px;flex-wrap:wrap}
+.lcard .top{display:flex;gap:6px;align-items:center;margin-bottom:4px;min-height:19px;white-space:nowrap;overflow:hidden}
+.lcard .top .d{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}.lcard .wt{color:#b8c2d0;font-size:11px;font-family:var(--mono)}.lcard .top .tfs{margin-left:auto;flex:none}
+#sec-levels .ext{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.lgridpick,.lview,.lticks{display:inline-flex;gap:3px;flex-wrap:wrap}.lview{padding-right:10px;border-right:1px solid var(--line)}.lgone{margin-right:12px}
+#sec-levels .ext button{font-size:10.5px;padding:1px 7px}#sec-levels .ext button.on{background:#1f2a3a;border-color:#35507a}
 .lcard .tfs button{font-size:10.5px;padding:1px 6px}
 .lcard .tfs button.on{background:#1f2a3a;border-color:#35507a}
 .lcard svg{display:block;width:100%;height:auto;cursor:crosshair;user-select:none}
@@ -180,7 +177,7 @@ header #nqUpd span{flex:1}
   <span id="progress"></span>
   <span class="spacer"></span>
   <label title="Pop up in the middle of the screen 1 minute before each event in today's economic calendar"><input type="checkbox" id="evAlerts"> event pop-ups</label>
-  <label title="Show a pop-up for every new intraday alert"><input type="checkbox" id="popAlerts"> pop up alerts</label>
+  <label title="Show a pop-up for every new alert"><input type="checkbox" id="popAlerts"> pop up alerts</label>
   <select id="sourceSel" title="Where the price data comes from. To choose the one the dashboard opens with, click Connect live data, then Make default.">
     <option value="alpaca">Alpaca (live, free) · Recommended</option>
     <option value="yahoo">Yahoo (delayed, no login)</option>
@@ -226,26 +223,19 @@ const CONFIG = {
   SCHWAB_PROXY: 'http://localhost:3003/api',  // the local Schwab proxy (schwab-proxy/start-schwab.bat)
   ALPACA_PROXY: 'http://localhost:3004/api',  // the local Alpaca proxy (alpaca-proxy/start-alpaca.bat)
 
-  // Intraday
+  // 2-minute prices behind the alerts (no charts)
   INTRA_TF_MIN: 2,           // candle size in minutes
-  INTRA_BARS: 400,           // candles loaded (enough for a 200 SMA across the chart)
-  INTRA_CHART_BARS: 120,     // candles drawn on each chart
-  INTRA_TOP_N: 21,           // top stocks by weight that get an intraday chart
+  INTRA_BARS: 400,           // candles loaded (enough for the 200 SMA alerts)
+  INTRA_TOP_N: 21,           // top stocks by weight watched for alerts
   INTRA_REFRESH_BY_SOURCE: {alpaca: 20, webull: 20, schwab: 30, yahoo: 60, mock: 60},   // seconds between intraday refreshes
   VWAP_BAND_PCT: 0.1,        // price must be this % beyond VWAP to count as a cross
   LEVEL_BAND_PCT: 0.1,       // price must be this % beyond a key level to count as a cross
 
-  // Levels (support / resistance)
+  // Levels charts: only the levels people add themselves (no automatic levels, user choice)
   LEVELS_BARS: 250,
   LEVELS_REFRESH_SEC: 300,
-  // automatic levels: spots on the weekly candles where price clearly bounced or was rejected, shown on every time frame
-  LEVELS_PER_SIDE: 2,        // how many to keep above and below price
-  LEVELS_MIN_MOVE: 1.5,      // price must move away this many average weekly ranges within LEVELS_MOVE_WEEKS
-  LEVELS_MOVE_WEEKS: 6,
-  LEVELS_REACH: 4,           // ignore levels further from price than this many average weekly ranges
-  LEVELS_CHART_H: 400,
   LEVELS_ETFS: ['SPY','QQQ','IWM','DIA','$VIX'],   // shown first in Levels; VIX comes from Yahoo (delayed)
-  LEVELS_STOCKS: ['NVDA','AAPL','MSFT','GOOGL','AMZN','META','AVGO','TSLA','ANT','AMD','MU','ASML','NFLX'],
+  LEVELS_TOP_N: 12,          // then this many Nasdaq-100 companies, in order of index weight (not market cap)
 
   // Morning brief (written by the scheduled cloud tasks, read from GitHub)
   BRIEF_URL: 'https://raw.githubusercontent.com/dinglebarrybonds/morning-brief/main/morning-brief.js',
@@ -254,32 +244,34 @@ const CONFIG = {
 
 /* =====================================================================
    DATA: Nasdaq-100 members [symbol, index weight %, rough price]
-   Weights from whichindex.com as of 2026-12-02. Alphabet counted once (GOOGL).
-   Members as of Mon Dec 21, 2026. In: ANT GM HLT KMB MDLN. Out: ALNY CRWV DXCM MCHP ODFL.
+   These weights are only the starting point: the Yahoo proxy reads the real ones once a day (applyWeights).
+   Weights here: Invesco QQQ holdings of 2026-12-17. Alphabet counted once (GOOGL = GOOGL + GOOG).
+   Members as of Mon Dec 21, 2026 (LIST_DATE). In: ANT GM HLT KMB MDLN. Out: ALNY CRWV DXCM MCHP ODFL.
    The five new weights are ESTIMATES (about 0.5% per $100B of weighted value, like similar-sized members;
-   ANT on 3x its free float, per the index's low-float rule). Replace all weights once new ones are published.
+   ANT on 3x its free float, per the index's low-float rule).
    ===================================================================== */
+const LIST_DATE = '2026-12-21';   // first trading day this member list is valid
 const UNIVERSE = [
- ['AAPL',8.81,338.65],['NVDA',6.27,127.53],['MSFT',6.17,439.91],['GOOGL',5.71,268.85],['AMZN',4.76,252.39],
- ['TSLA',3.71,349.17],['MU',3.67,756.75],['AMD',3.29,420.28],['META',3.21,687.34],['ANT',3.20,155.07],['WMT',2.98,124.17],
- ['SPCX',2.79,144.76],['AVGO',2.63,350.80],['COST',2.25,1048.88],['CSCO',1.82,117.58],['PLTR',1.82,179.83],
- ['PANW',1.55,439.82],['INTC',1.47,54.65],['AMAT',1.24,309.87],['TXN',1.22,275.85],['NFLX',1.21,61.89],
- ['AMGN',1.19,472.32],['LRCX',1.17,182.15],['LIN',1.15,504.56],['CRWD',1.13,231.40],['GILD',1.02,166.23],
- ['PEP',0.92,133.97],['KLAC',0.90,142.10],['TMUS',0.85,158.27],['QCOM',0.84,155.65],['ADI',0.80,338.61],
- ['SHOP',0.78,161.28],['ISRG',0.71,402.67],['VRTX',0.62,521.38],['MRVL',0.60,148.86],['STX',0.60,509.54],
- ['APP',0.59,448.53],['ADP',0.59,311.30],['SBUX',0.59,102.76],['ASML',0.58,1313.11],['WDC',0.55,303.89],
- ['BKNG',0.53,155.47],['MAR',0.52,417.82],['FTNT',0.50,173.11],['SNDK',0.50,85.59],['MRNA',0.46,235.11],
- ['REGN',0.46,1041.10],['CSX',0.45,48.37],['CTAS',0.43,223.09],['CMCSA',0.43,26.38],['ADBE',0.42,207.89],
- ['CDNS',0.40,300.29],['HLT',0.39,350.59],['CEG',0.40,225.93],['MDLZ',0.40,64.59],['MNST',0.39,42.74],['SNPS',0.39,435.00],
- ['MELI',0.37,1456.27],['ORLY',0.36,90.59],['GM',0.36,85.10],['ABNB',0.35,189.61],['ARM',0.35,156.95],['INTU',0.35,277.49],
- ['HON',0.34,227.76],['AEP',0.33,121.17],['ROST',0.33,190.33],['DASH',0.32,172.37],['NXPI',0.31,252.00],['KMB',0.31,102.83],
- ['MPWR',0.30,1361.21],['FAST',0.29,52.41],['PDD',0.28,91.52],['DDOG',0.27,165.35],['PCAR',0.27,107.06],
- ['IDXX',0.26,710.58],['HONA',0.25,162.01],['ADSK',0.24,229.44],['CCEP',0.24,117.30],['FANG',0.24,170.04],
- ['PYPL',0.24,55.49],['XEL',0.24,75.51],['LITE',0.23,574.78],['BKR',0.22,46.39],['EXC',0.22,43.60],
- ['KDP',0.22,32.94],['ROP',0.22,467.47],['FER',0.21,60.77],['TTWO',0.21,231.96],['PAYX',0.19,110.62],
- ['TRI',0.19,105.00],['MDLN',0.19,41.80],['ALAB',0.18,187.07],['GEHC',0.18,78.41],['TER',0.17,225.77],
- ['WDAY',0.16,163.99],['RKLB',0.15,55.84],['AXON',0.14,394.08],
- ['CPRT',0.14,32.02],['MSTR',0.14,60.16],['NBIS',0.11,84.29],
+ ['AAPL',8.07,338.65],['NVDA',5.60,127.53],['MSFT',5.49,439.91],['GOOGL',5.32,268.85],['AMZN',4.71,252.39],
+ ['TSLA',3.32,349.17],['MU',4.51,756.75],['AMD',3.85,420.28],['META',3.52,687.34],['ANT',3.20,155.07],['WMT',2.72,124.17],
+ ['SPCX',3.04,144.76],['AVGO',3.11,350.80],['COST',2.10,1048.88],['CSCO',2.29,117.58],['PLTR',2.08,179.83],
+ ['PANW',1.76,439.82],['INTC',1.43,54.65],['AMAT',1.20,309.87],['TXN',1.23,275.85],['NFLX',1.17,61.89],
+ ['AMGN',1.19,472.32],['LRCX',1.16,182.15],['LIN',1.05,504.56],['CRWD',1.15,231.40],['GILD',0.90,166.23],
+ ['PEP',0.87,133.97],['KLAC',0.92,142.10],['TMUS',0.78,158.27],['QCOM',0.82,155.65],['ADI',0.82,338.61],
+ ['SHOP',0.94,161.28],['ISRG',0.67,402.67],['VRTX',0.62,521.38],['MRVL',0.72,148.86],['STX',0.66,509.54],
+ ['APP',0.64,448.53],['ADP',0.57,311.30],['SBUX',0.54,102.76],['ASML',0.61,1313.11],['WDC',0.64,303.89],
+ ['BKNG',0.52,155.47],['MAR',0.48,417.82],['FTNT',0.61,173.11],['SNDK',0.53,85.59],['MRNA',0.45,235.11],
+ ['REGN',0.48,1041.10],['CSX',0.41,48.37],['CTAS',0.42,223.09],['CMCSA',0.42,26.38],['ADBE',0.37,207.89],
+ ['CDNS',0.41,300.29],['HLT',0.39,350.59],['CEG',0.44,225.93],['MDLZ',0.37,64.59],['MNST',0.40,42.74],['SNPS',0.42,435.00],
+ ['MELI',0.34,1456.27],['ORLY',0.33,90.59],['GM',0.36,85.10],['ABNB',0.36,189.61],['ARM',0.39,156.95],['INTU',0.35,277.49],
+ ['HON',0.33,227.76],['AEP',0.31,121.17],['ROST',0.30,190.33],['DASH',0.32,172.37],['NXPI',0.32,252.00],['KMB',0.31,102.83],
+ ['MPWR',0.35,1361.21],['FAST',0.28,52.41],['PDD',0.27,91.52],['DDOG',0.31,165.35],['PCAR',0.25,107.06],
+ ['IDXX',0.26,710.58],['HONA',0.25,162.01],['ADSK',0.21,229.44],['CCEP',0.24,117.30],['FANG',0.22,170.04],
+ ['PYPL',0.22,55.49],['XEL',0.23,75.51],['LITE',0.29,574.78],['BKR',0.21,46.39],['EXC',0.21,43.60],
+ ['KDP',0.21,32.94],['ROP',0.20,467.47],['FER',0.20,60.77],['TTWO',0.18,231.96],['PAYX',0.18,110.62],
+ ['TRI',0.17,105.00],['MDLN',0.19,41.80],['ALAB',0.19,187.07],['GEHC',0.16,78.41],['TER',0.19,225.77],
+ ['WDAY',0.15,163.99],['RKLB',0.16,55.84],['AXON',0.16,394.08],
+ ['CPRT',0.14,32.02],['MSTR',0.10,60.16],['NBIS',0.11,84.29],
 ];
 const NAMES = {
   SPY: 'SPDR S&P 500 ETF', QQQ: 'Invesco QQQ (Nasdaq-100)', IWM: 'iShares Russell 2000 ETF', DIA: 'SPDR Dow Jones ETF',
@@ -406,6 +398,21 @@ function cls(n, inv) { if (!fin(n) || n === 0) return 'd'; return (n > 0) !== !!
 const WEIGHT = Object.fromEntries(UNIVERSE.map(u => [u[0], u[1]]));
 const STOCKS = UNIVERSE.map(u => u[0]);
 const TOP = [...UNIVERSE].sort((a, b) => b[1] - a[1]);
+// Index weights as published each day. Companies that join on LIST_DATE keep their estimate until the published list includes them.
+const ESTIMATED = new Set(['ANT', 'GM', 'HLT', 'KMB', 'MDLN']);
+let RANKED = TOP.map(u => u[0]), weightDate = '';
+function applyWeights(d) {
+  if (!d || !d.date || !Array.isArray(d.items) || d.items.length < 90) return;
+  const now = Object.fromEntries(d.items), listed = d.date >= LIST_DATE;
+  for (const u of UNIVERSE) {
+    if (fin(now[u[0]])) { u[1] = now[u[0]]; ESTIMATED.delete(u[0]); } else if (listed) { u[1] = 0; ESTIMATED.delete(u[0]); }
+    WEIGHT[u[0]] = u[1];
+  }
+  TOP.sort((a, b) => b[1] - a[1]);
+  const extra = listed ? d.items.filter(x => !STOCKS.includes(x[0])) : [];   // joined after this member list was written
+  for (const [s, w, n] of extra) { WEIGHT[s] = w; if (!NAMES[s]) NAMES[s] = n; }
+  RANKED = [...STOCKS, ...extra.map(x => x[0])].sort((a, b) => WEIGHT[b] - WEIGHT[a]); weightDate = d.date;
+}
 function nameOf(sym) { const m = MACRO.find(x => x.symbol === sym); return m ? m.name : (NAMES[sym] || sym); }
 function labelOf(sym) { const m = MACRO.find(x => x.symbol === sym); return m ? m.label : sym; }
 function dpOf(sym) { const m = MACRO.find(x => x.symbol === sym); return m ? m.dp : null; }
@@ -415,6 +422,8 @@ function etTime(ms, sec) { return new Date(ms).toLocaleTimeString('en-US', {time
 function ago(ms) { const m = Math.round((Date.now() - ms) / 60000); if (m < 1) return 'just now'; if (m < 60) return m + 'm ago'; const h = Math.floor(m / 60); if (h < 24) return h + 'h ago'; return Math.floor(h / 24) + 'd ago'; }
 function store(k, v) { try { localStorage.setItem('ndx.' + k, JSON.stringify(v)); } catch (e) {} }
 function load(k, d) { try { const v = localStorage.getItem('ndx.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
+
+applyWeights(load('weights', null));   // last known order, so the charts don't jump at start
 
 function smaLast(a, n, end = a.length) { if (end < n) return null; let s = 0; for (let i = end - n; i < end; i++) s += a[i]; return s / n; }
 function smaSeries(a, n) { const out = new Array(a.length).fill(null); let s = 0; for (let i = 0; i < a.length; i++) { s += a[i]; if (i >= n) s -= a[i - n]; if (i >= n - 1) out[i] = s / n; } return out; }
@@ -443,7 +452,7 @@ const S = {
   pref: load('defSource', '') || load('source', 'yahoo'), source: load('defSource', '') || load('source', 'yahoo'),   // the chosen default, else the last one picked, else Yahoo
   daily: {}, dailyT: null,
   intra: {}, alertState: {}, alerts: [],
-  candles: {}, autoLevels: {}, weekLevels: {}, levelsTF: load('levelsTFAll', '1h'), userLevels: load('userLevels', {}), levelState: {},
+  candles: {}, levelsTF: load('levelsTFAll', '1h'), levelsGrid: load('levelsGrid', 2), single: false, levelOne: load('levelOne', 'QQQ'), lay: null, userLevels: load('userLevels', {}), levelState: {}, watch: {},   // watch: latest price of symbols checked by watchLevels
 };
 
 /* =====================================================================
@@ -486,29 +495,24 @@ const SECTIONS = [
   {id: 'earnings', title: 'EARNINGS'},
   {id: 'breadth',  title: 'BREADTH'},
   {id: 'heat',     title: 'NASDAQ-100 LEADERS AND LAGGARDS'},
-  {id: 'intraday', title: 'INTRADAY · 2-MINUTE CANDLES · 50 / 200 SMA'},
-  {id: 'levels',   title: 'LEVELS · 250 CANDLES · 1M 5M 15M 30M 1H 4H D W · LEVELS FROM WEEKLY BOUNCES + REJECTIONS'},
-  {id: 'alerts',   title: 'INTRADAY ALERTS'},
+  {id: 'levels',   title: 'LEVELS · TOP 12 NASDAQ-100 COMPANIES BY INDEX WEIGHT'},
+  {id: 'alerts',   title: 'ALERTS'},
 ];
 const SHORT = {brief:'Morning brief', breadth:'Breadth',
-  heat:'Leaders/laggards', intraday:'Charts', alerts:'Alerts', levels:'Levels', econ:'Economy', earnings:'Earnings'};
+  heat:'Leaders/laggards', alerts:'Alerts', levels:'Levels', econ:'Economy', earnings:'Earnings'};
 // Every section is open each time the dashboard starts (user choice). Hidden ones stay hidden only until it is closed (a Refresh/reload keeps them).
 let visible = null;
 try { visible = JSON.parse(sessionStorage.getItem('ndx.sections')); } catch (e) {}
 visible = SECTIONS.map(s => s.id).filter(id => !Array.isArray(visible) || visible.includes(id));
 const saveSections = () => { try { sessionStorage.setItem('ndx.sections', JSON.stringify(visible)); } catch (e) {} };
-const LINKED = {intraday: ['intraday', 'levels']};   // one button shows/hides both panels
-visible = visible.filter(id => id !== 'levels'); if (visible.includes('intraday')) visible.push('levels');
 const isOn = id => visible.includes(id);
 
 function buildSections() {
   const bar = $('#sectionsBar'), main = $('#main');
   for (const s of SECTIONS) {
-    if (s.id !== 'levels') {
     const b = document.createElement('button'); b.textContent = SHORT[s.id]; b.dataset.id = s.id; b.title = 'Show or hide: ' + s.title;
     b.onclick = () => toggleSection(s.id); bar.appendChild(b);
-    }
-    const p = document.createElement('section'); p.className = s.id === 'levels' ? 'panel joined' : 'panel'; p.id = 'sec-' + s.id;
+    const p = document.createElement('section'); p.className = 'panel'; p.id = 'sec-' + s.id;
     p.innerHTML = `<div class="ph"><h2>${esc(s.title)}</h2><span class="ext"></span><span class="st"></span></div><div class="pb"></div>`;
     main.appendChild(p);
   }
@@ -526,10 +530,10 @@ function applySections() {
   document.querySelectorAll('#sectionsBar button[data-id]').forEach(b => b.classList.toggle('on', isOn(b.dataset.id)));
 }
 function toggleSection(id) {
-  const ids = LINKED[id] || [id], on = !isOn(id);
-  visible = visible.filter(x => !ids.includes(x)); if (on) visible.push(...ids);
+  const on = !isOn(id);
+  visible = visible.filter(x => x !== id); if (on) visible.push(id);
   saveSections(); applySections();
-  if (on) for (const x of ids) { renderSection(x); if (x === 'levels') loadLevels(); }
+  if (on) { renderSection(id); if (id === 'levels') loadLevels(); }
 }
 const body = id => $('#sec-' + id + ' .pb');
 const status = (id, txt) => { $('#sec-' + id + ' .st').textContent = txt; };
@@ -539,7 +543,7 @@ function renderSection(id) {
   try {
     ({brief: renderBrief, breadth: renderBreadth,
      
-      heat: renderHeat, intraday: renderIntraday,
+      heat: renderHeat,
       alerts: renderAlerts, levels: renderLevels, econ: renderEcon, earnings: renderEarnings})[id]();
   } catch (e) { console.error(id, e); body(id).innerHTML = `<div class="empty">Error drawing this section: ${esc(e.message)}</div>`; }
 }
@@ -922,34 +926,35 @@ function renderHeat() {
    Intraday + alerts
    ===================================================================== */
 const LEVEL_NAMES = {pdh: 'previous day high', pdl: 'previous day low', pdc: 'previous day close', onh: 'overnight high', onl: 'overnight low', onv: 'overnight VWAP', orh: 'opening range high', orl: 'opening range low', vwap: 'session VWAP'};
-const LEVEL_SHORT = {pdh: 'PDH', pdl: 'PDL', pdc: 'PDC', onh: 'ONH', onl: 'ONL', onv: 'ONV', orh: 'ORH', orl: 'ORL', vwap: 'VWAP'};
-const LEVEL_COL = {pdh: '#22c55e', pdl: '#ef4444', pdc: '#94a3b8', onh: '#38bdf8', onl: '#f472b6', onv: '#a78bfa', orh: '#facc15', orl: '#facc15', vwap: '#f59e0b'};
-// Futures are left out of the fast charts on purpose (daily FUTURES table in Breadth only).
+// Futures are left out of the alerts on purpose (daily FUTURES table in Breadth only).
 const intraSyms = () => TOP.slice(0, CONFIG.INTRA_TOP_N).map(t => t[0]);
-
-function intraTrend(p, a, b, c) { if (![p, a, b, c].every(fin)) return '—'; if (p > a && a > b && b > c) return 'UPTREND'; if (p < a && a < b && b < c) return 'DOWNTREND'; return 'MIXED'; }
 
 async function loadIntraday() {
   const syms = intraSyms();
   if (S.source === 'mock') { for (const s of syms) ingestIntra(s, mockIntraday(s)); }
   else {
-    let fails = 0;
     await pool(syms, CONFIG.FETCH_CONCURRENCY, async s => {
       try { ingestIntra(s, await fetchJSON(api(`/intraday/${enc(s)}?bars=${CONFIG.INTRA_BARS}&tf=${CONFIG.INTRA_TF_MIN}`))); }
-      catch (e) { fails++; if (!S.intra[s]) S.intra[s] = {error: e.message}; }
+      catch (e) { if (!S.intra[s]) S.intra[s] = {error: e.message}; }
     });
-    status('intraday', `updated ${new Date().toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit', second: '2-digit'})}${fails ? ` · ${fails} failed` : ''} · every ${CONFIG.INTRA_REFRESH_BY_SOURCE[S.source] || 60}s`);
+    await watchLevels(syms);
   }
-  if (isOn('intraday')) renderIntraday();
   renderLatest(); if (isOn('alerts')) renderAlerts();
+}
+// (asks for the same candles as the 1m chart, because the Webull proxy keeps whatever size was asked for)
+// ETFs, VIX and any stock not in the alerts list (also when its chart dropped out of the top 12): if the user has a level with its alert on there, check its price just as often.
+async function watchLevels(done) {
+  const syms = Object.keys(S.userLevels).filter(s => !done.includes(s) && S.userLevels[s].some(u => u.alert));
+  await pool(syms, CONFIG.FETCH_CONCURRENCY, async s => {
+    try { S.watch[s] = (await fetchJSON(api(`/hourly/${enc(s)}?bars=${CONFIG.LEVELS_BARS}&tf=1m`))).candles.at(-1).c; checkLevelAlerts(s, S.watch[s]); }
+    catch (e) { delete S.watch[s]; }   // the 5-minute chart refresh still checks it
+  });
 }
 function ingestIntra(sym, d) {
   const c = d.closes || []; if (!c.length) return;
   const s20 = smaSeries(c, 20), s50 = smaSeries(c, 50), s200 = smaSeries(c, 200);
   const last = c[c.length - 1], L = d.levels || {};
-  const base = fin(L.pdc) ? L.pdc : (S.daily[sym] ? S.daily[sym][S.daily[sym].length - 1] : null);
-  const rec = {closes: c, lastT: d.lastT, levels: L, s20, s50, s200, last, chg: fin(base) ? (last / base - 1) * 100 : null,
-    trend: intraTrend(last, s20.at(-1), s50.at(-1), s200.at(-1))};
+  const rec = {closes: c, lastT: d.lastT, levels: L, s20, s50, s200, last};
   S.intra[sym] = rec;
   detectAlerts(sym, rec);
   checkLevelAlerts(sym, last);
@@ -999,36 +1004,6 @@ function detectAlerts(sym, r) {
   st.init = true;
 }
 
-/* --- intraday charts --- */
-function intraChart(sym, r) {
-  const n = CONFIG.INTRA_CHART_BARS, W = 320, H = 150, R = 44, T = 6, B = 6;
-  const c = r.closes.slice(-n), a = r.s20.slice(-n), b = r.s50.slice(-n), d = r.s200.slice(-n);
-  const vals = [...c, ...a, ...b, ...d].filter(fin);
-  let lo = Math.min(...vals), hi = Math.max(...vals); const pad = (hi - lo) * 0.06 || hi * 0.001; lo -= pad; hi += pad;
-  const X = i => i * (W - R) * 0.96 / (c.length - 1 || 1), Y = v => T + (hi - v) * (H - T - B) / (hi - lo);   // 0.96: leave ~4% empty space after the last bar
-  let g = '';
-  const lv = Object.entries(r.levels || {}).filter(([k, v]) => fin(v) && v >= lo && v <= hi && LEVEL_SHORT[k]);
-  const used = [];
-  for (const [k, v] of lv) {
-    let y = Y(v); g += `<line x1="0" x2="${W - R}" y1="${y}" y2="${y}" stroke="${LEVEL_COL[k]}" stroke-dasharray="3 3" stroke-width="0.8" opacity=".8"><title>${LEVEL_NAMES[k]} ${fmtSym(sym, v)}</title></line>`;
-    while (used.some(u => Math.abs(u - y) < 9)) y += 9; used.push(y);
-    g += `<text x="${W - R + 2}" y="${y + 3}" fill="${LEVEL_COL[k]}" font-size="8.5" font-family="Consolas,monospace">${LEVEL_SHORT[k]}</text>`;
-  }
-  g += `<path d="${svgPath(d, X, Y)}" fill="none" stroke="#a78bfa" stroke-width="1"/><path d="${svgPath(b, X, Y)}" fill="none" stroke="#f59e0b" stroke-width="1"/><path d="${svgPath(a, X, Y)}" fill="none" stroke="#60a5fa" stroke-width="1"/>`;
-  g += `<path d="${svgPath(c, X, Y)}" fill="none" stroke="#e5e7eb" stroke-width="1.4"/>`;
-  return `<svg viewBox="0 0 ${W} ${H}">${g}</svg>`;
-}
-function renderIntraday() {
-  const syms = intraSyms();
-  ext('intraday', `<span class="legend" style="margin:0"><span><i style="background:#e5e7eb"></i>price</span><span><i style="background:#60a5fa"></i>20</span><span><i style="background:#f59e0b"></i>50</span><span><i style="background:#a78bfa"></i>200 SMA</span><span class="d">dashed: PDH/PDL/PDC, ON high/low, OR, VWAP</span></span>`);
-  body('intraday').innerHTML = `<div class="igrid">${syms.map(s => {
-    const r = S.intra[s];
-    if (!r || r.error || !r.closes) return `<div class="icard"><div class="top"><span class="sym">${esc(labelOf(s))}</span><span class="d">${r && r.error ? 'no data' : 'loading…'}</span></div></div>`;
-    const L = r.levels || {}, lvTxt = Object.keys(LEVEL_SHORT).filter(k => fin(L[k])).map(k => `${LEVEL_SHORT[k]} ${fmtSym(s, L[k])}`).join(' · ');
-    return `<div class="icard" title="${esc(nameOf(s))}: ${CONFIG.INTRA_TF_MIN}-minute closes (incl. pre/after hours) with 20/50/200 SMAs. Last candle ${etTime(r.lastT)} ET. ${lvTxt}">
-      <div class="top"><span class="sym">${esc(labelOf(s))}</span><span class="num">${fmtSym(s, r.last)}</span><span class="num ${cls(r.chg)}">${pct(r.chg)}</span><span style="margin-left:auto">${trendTag(r.trend)}</span></div>${intraChart(s, r)}</div>`;
-  }).join('')}</div>`;
-}
 function alertRow(a) { return `<div class="arow" title="${esc(nameOf(a.sym))}"><span class="tm">${etTime(a.t)}</span><span class="ar ${a.dir === 'up' ? 'g' : 'r'}">${a.dir === 'up' ? '▲' : '▼'}</span><span class="s">${esc(labelOf(a.sym))}</span><span>${esc(a.msg)}</span></div>`; }
 function renderLatest() {
   if (!isOn('latest')) return;
@@ -1049,7 +1024,7 @@ function renderAlerts() {
 }
 
 /* =====================================================================
-   Levels: support / resistance
+   Levels: charts with the user's own levels
    ===================================================================== */
 const TFS = ['1m', '5m', '15m', '30m', '1h', '4h', '1d', '1w'];
 // One time frame for all levels charts (user choice): a click on any chart switches every chart.
@@ -1059,33 +1034,45 @@ async function setLevelTF(tf, first) {
   S.levelsTF = tf; store('levelsTFAll', tf); S.candles = {}; renderLevels();
   await pool([first, ...levelSyms().filter(s => s !== first)], CONFIG.FETCH_CONCURRENCY, async s => { if (levelTF() === tf) await loadLevelSym(s); });   // the clicked chart loads first
 }
-// No futures here or in the intraday charts (user choice): they only appear in the daily FUTURES table.
-const levelSyms = () => [...CONFIG.LEVELS_ETFS, ...CONFIG.LEVELS_STOCKS];
-// Levels from weekly candles only. A spot counts when a weekly high or low stands out from the weeks around it AND
-// price then moved away hard (rejection from a high, bounce from a low). Nearby spots merge into one level.
-function findLevels(cs) {
-  const n = cs.length, C = CONFIG, pts = [], cl = [];
-  if (n < 12) return [];
-  const last = cs[n - 1].c, range = cs.slice(-104).reduce((a, c) => a + (c.h - c.l) / c.c, 0) / Math.min(n, 104);   // average weekly range
-  for (let i = 3; i < n - 1; i++) {
-    const near = [...cs.slice(i - 3, i), ...cs.slice(i + 1, i + 4)], after = cs.slice(i + 1, i + 1 + C.LEVELS_MOVE_WEEKS), need = range * C.LEVELS_MIN_MOVE;
-    if (near.every(c => c.h <= cs[i].h) && 1 - Math.min(...after.map(c => c.l)) / cs[i].h >= need) pts.push({p: cs[i].h, rej: 1, bou: 0});
-    if (near.every(c => c.l >= cs[i].l) && Math.max(...after.map(c => c.h)) / cs[i].l - 1 >= need) pts.push({p: cs[i].l, rej: 0, bou: 1});
-  }
-  pts.sort((a, b) => a.p - b.p);
-  for (const q of pts) {
-    const z = cl[cl.length - 1];
-    if (z && q.p / z.p - 1 <= range * 0.4) { z.p = (z.p * z.n + q.p) / (z.n + 1); z.n++; z.rej += q.rej; z.bou += q.bou; } else cl.push({...q, n: 1});
-  }
-  const pick = side => {   // most reactions first, then the closest to price
-    const out = [];
-    for (const z of cl.filter(z => side(z.p) && Math.abs(z.p / last - 1) <= range * C.LEVELS_REACH).sort((a, b) => b.n - a.n || Math.abs(a.p - last) - Math.abs(b.p - last)))
-      if (out.length < C.LEVELS_PER_SIDE && out.every(o => Math.abs(o.p / z.p - 1) > range * 0.8)) out.push(z);
-    return out;
-  };
-  return [...pick(v => v > last).map(z => ({...z, kind: 'res'})), ...pick(v => v <= last).map(z => ({...z, kind: 'sup'}))];
+// No futures here (user choice): they only appear in the daily FUTURES table.
+const levelSyms = () => [...CONFIG.LEVELS_ETFS, ...RANKED.slice(0, CONFIG.LEVELS_TOP_N)];
+// The proxy reads the published index weights once a day; asking it every hour picks up the new order soon after.
+async function checkWeights() {
+  let ok = false;
+  try {
+    const d = await fetchJSON(CONFIG.YAHOO_PROXY + '/weights'), was = levelSyms().join(), wasDate = weightDate;
+    applyWeights(d); ok = weightDate === d.date; if (ok) store('weights', d);
+    if (levelSyms().join() !== was) { renderLevels(); loadLevels(); } else if (weightDate !== wasDate && isOn('levels')) renderLevels();
+    if (weightDate !== wasDate && Object.keys(S.daily).length) renderDaily();
+  } catch (e) { /* offline, or an older app without this: keep the last known weights */ }
+  setTimeout(checkWeights, ok ? 3600e3 : 600e3);
 }
-const reactions = l => [l.bou && `${l.bou} bounce${l.bou > 1 ? 's' : ''}`, l.rej && `${l.rej} rejection${l.rej > 1 ? 's' : ''}`].filter(Boolean).join(', ');
+// Grid: 1 to 4 charts wide, or 'fit' = all charts on the screen at once. Charts are drawn at their real size, so text stays readable.
+const GRIDS = [1, 2, 3, 4, 'fit'], levelGrid = () => GRIDS.includes(S.levelsGrid) ? S.levelsGrid : 2;
+// View: All charts (every start, user choice) or Single = one big chart with ticker buttons.
+const oneSym = () => levelSyms().includes(S.levelOne) ? S.levelOne : levelSyms()[0];
+const shownSyms = () => S.single ? [oneSym()] : levelSyms();
+const toLevels = () => scrollTo({top: $('#sec-levels').getBoundingClientRect().top + scrollY - $('header').offsetHeight});
+function setLevelView(single) { S.single = single; renderLevels(); if (single) toLevels(); }
+function setLevelOne(s) { S.levelOne = s; store('levelOne', s); renderLevels(); }
+function levelLayout() {
+  const b = body('levels'), w = (b.clientWidth || 1200) - 20, gap = 8, card = 14, top = 27, g = levelGrid(), n = levelSyms().length, free = innerHeight - $('header').offsetHeight - $('#sec-levels .ph').offsetHeight - 26;   // 20 = panel padding, card = card padding + border, top = symbol row
+  if (S.single) return {cols: 1, W: Math.max(240, (w - card) / 1.1), H: Math.max(260, free - card - top) / 1.1};
+  if (g !== 'fit') {
+    const cw = (w - gap * (g - 1)) / g - card, h = g === 1 ? Math.min(cw * 0.5, Math.max(360, innerHeight - 190)) : cw * (g === 2 ? 0.5 : 0.6);
+    return {cols: g, W: Math.max(240, cw / 1.1), H: Math.max(150, h / 1.1)};
+  }
+  let best = null;
+  for (let c = 1; c <= n; c++) {
+    const rows = Math.ceil(n / c), cw = (w - gap * (c - 1)) / c - card, h = (free - gap * (rows - 1)) / rows - card - top, size = Math.min(cw / 1.8, h);
+    if (!best || size > best.size) best = {size, cols: c, W: Math.max(150, cw), H: Math.max(80, h)};
+  }
+  return best;
+}
+function setLevelGrid(g) {
+  S.levelsGrid = g; store('levelsGrid', g); renderLevels();
+  if (g === 'fit') toLevels();
+}
 async function loadLevels() {
   if (!isOn('levels')) return;
   const syms = levelSyms();
@@ -1093,30 +1080,22 @@ async function loadLevels() {
   renderLevels();
   status('levels', `updated ${new Date().toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'})} · every ${CONFIG.LEVELS_REFRESH_SEC / 60} min`);
 }
-// Weekly candles always come from the Yahoo proxy, whatever the data source, and are re-read every 30 minutes.
+// Weekly candles always come from the Yahoo proxy, whatever the data source.
 const weeklyCandles = async s => (await fetchJSON(CONFIG.YAHOO_PROXY + `/hourly/${enc(s)}?bars=${CONFIG.LEVELS_BARS}&tf=1w`)).candles;
-async function weeklyLevels(s, shown) {
-  const hit = S.weekLevels[s], mock = S.source === 'mock';
-  if (hit && hit.mock === mock && Date.now() - hit.t < 30 * 60e3) return hit.lv;
-  try { const lv = findLevels(shown || await weeklyCandles(s)); S.weekLevels[s] = {mock, t: Date.now(), lv}; return lv; }
-  catch (e) { return hit && hit.mock === mock ? hit.lv : []; }
-}
 async function loadLevelSym(s, draw = true) {
   const tf = levelTF();
   try {
     const cs = S.source === 'mock' ? mockCandles(s) : tf === '1w' ? await weeklyCandles(s) : (await fetchJSON(api(`/hourly/${enc(s)}?bars=${CONFIG.LEVELS_BARS}&tf=${tf}`))).candles;
     if (levelTF() !== tf) return;   // another time frame was picked while this one loaded
-    S.candles[s] = {tf, cs}; S.autoLevels[s] = await weeklyLevels(s, tf === '1w' || S.source === 'mock' ? cs : null);
-    if (levelTF() !== tf) return;
-    const p = S.intra[s] && S.intra[s].last != null ? S.intra[s].last : cs[cs.length - 1].c;
+    S.candles[s] = {tf, cs};
+    const p = S.intra[s] && S.intra[s].last != null ? S.intra[s].last : S.watch[s] ?? cs[cs.length - 1].c;
     checkLevelAlerts(s, p);
   } catch (e) { if (levelTF() !== tf) return; S.candles[s] = {tf, error: e.message}; }
   if (draw) drawLevelCard(s);
 }
 function checkLevelAlerts(sym, p) {
   if (!fin(p)) return;
-  const lv = [...(S.autoLevels[sym] || []).map(l => ({p: l.p, what: (l.kind === 'res' ? 'resistance' : 'support') + ` (weekly: ${reactions(l)})`})),
-    ...(S.userLevels[sym] || []).filter(u => u.alert).map(u => ({p: u.p, what: 'my level'}))];
+  const lv = (S.userLevels[sym] || []).filter(u => u.alert).map(u => ({p: u.p, what: 'my level'}));
   const st = S.levelState[sym] || (S.levelState[sym] = {});
   const seen = {};
   for (const l of lv) {
@@ -1134,7 +1113,7 @@ function checkLevelAlerts(sym, p) {
   for (const k in st) if (!seen[k]) delete st[k];
 }
 function levelGeom(s) {
-  const d = S.candles[s], cs = d.cs, W = 800, H = CONFIG.LEVELS_CHART_H, R = 62, T = 8, B = 18;
+  const d = S.candles[s], cs = d.cs, {W, H} = S.lay || (S.lay = levelLayout()), R = 62, T = 8, B = 18;
   let lo = Math.min(...cs.map(c => c.l)), hi = Math.max(...cs.map(c => c.h)); const pad = (hi - lo) * 0.04; lo -= pad; hi += pad;
   return {cs, W, H, R, T, B, lo, hi, Y: v => T + (hi - v) * (H - T - B) / (hi - lo), P: y => hi - (y - T) * (hi - lo) / (H - T - B), step: (W - R) / (cs.length + 10)};   // + 10 empty candle slots of breathing room after the last candle
 }
@@ -1143,52 +1122,61 @@ function levelSVG(s) {
   const d = S.candles[s];
   if (!d || d.error || !d.cs || !d.cs.length) return `<div class="empty">${d && d.error ? 'no data: ' + esc(d.error) : 'loading…'}</div>`;
   const G = levelGeom(s), {cs, W, H, R, Y, step} = G; let g = '';
-  for (let i = 0; i <= 5; i++) { const v = G.lo + (G.hi - G.lo) * i / 5, y = Y(v); g += `<line x1="0" x2="${W - R}" y1="${y}" y2="${y}" stroke="#1b2230"/><text x="${W - R + 4}" y="${y + 3}" fill="#5f6b7d" font-size="10" font-family="Consolas,monospace">${fmtSym(s, v)}</text>`; }
+  const pin = u => Y(Math.min(Math.max(u.p, G.lo), G.hi)), taken = [Y(cs[cs.length - 1].c), ...(S.userLevels[s] || []).map(pin)], ticks = H < 220 ? 3 : 5;
+  for (let i = 0; i <= ticks; i++) {
+    const v = G.lo + (G.hi - G.lo) * i / ticks, y = Y(v); g += `<line x1="0" x2="${W - R}" y1="${y}" y2="${y}" stroke="#1b2230"/>`;
+    if (!taken.some(t => Math.abs(t - y) < 11)) g += `<text x="${W - R + 4}" y="${y + 3}" fill="#5f6b7d" font-size="10" font-family="Consolas,monospace">${fmtSym(s, v)}</text>`;   // no scale number under a level or the last price
+  }
   cs.forEach((c, i) => {
     const x = i * step + step / 2, up = c.c >= c.o, col = up ? '#22c55e' : '#ef4444', bw = Math.max(1, step * 0.62);
     g += `<line x1="${x}" x2="${x}" y1="${Y(c.h)}" y2="${Y(c.l)}" stroke="${col}" stroke-width="1"/><rect x="${x - bw / 2}" y="${Y(Math.max(c.o, c.c))}" width="${bw}" height="${Math.max(1, Math.abs(Y(c.o) - Y(c.c)))}" fill="${col}"/>`;
   });
-  for (const l of S.autoLevels[s] || []) {
-    if (l.p < G.lo || l.p > G.hi) continue; const y = Y(l.p), above = l.p > cs[cs.length - 1].c, col = levelColor(l.p, cs[cs.length - 1].c);
-    g += `<line x1="0" x2="${W - R}" y1="${y}" y2="${y}" stroke="${col}" stroke-width="${(0.8 + Math.min(l.n, 8) * 0.45).toFixed(2)}" opacity=".75"><title>${above ? 'Resistance' : 'Support'} ${fmtSym(s, l.p)} · weekly chart: ${reactions(l)}</title></line>`;
-    g += `<text x="${W - R + 4}" y="${y + 3}" fill="${col}" font-size="10.5" font-weight="700" font-family="Consolas,monospace">${fmtSym(s, l.p)}</text>`;
-  }
   (S.userLevels[s] || []).forEach((u, idx) => {
-    const y = Y(Math.min(Math.max(u.p, G.lo), G.hi)), col = levelColor(u.p, cs[cs.length - 1].c);
+    const y = pin(u), col = levelColor(u.p, cs[cs.length - 1].c);
     g += `<line class="ul" data-i="${idx}" x1="0" x2="${W - R}" y1="${y}" y2="${y}" stroke="${col}" stroke-width="1.6" stroke-dasharray="${u.alert ? '' : '6 4'}"><title>My level ${fmtSym(s, u.p)} · alert ${u.alert ? 'ON' : 'OFF'} · drag to move, click to toggle alert, right-click to delete</title></line>`;
     g += `<text x="${W - R + 4}" y="${y + 3}" fill="${col}" font-size="10.5" font-family="Consolas,monospace">${u.alert ? '🔔' : ''}${fmtSym(s, u.p)}</text>`;
   });
   const last = cs[cs.length - 1].c, yl = Y(last);
   g += `<line x1="0" x2="${W - R}" y1="${yl}" y2="${yl}" stroke="#e5e7eb" stroke-dasharray="1 3" opacity=".6"/><rect x="${W - R + 1}" y="${yl - 7}" width="${R - 2}" height="14" fill="#e5e7eb"/><text x="${W - R + 4}" y="${yl + 4}" fill="#0b0e13" font-size="10.5" font-weight="700" font-family="Consolas,monospace">${fmtSym(s, last)}</text>`;
-  const t0 = new Date(cs[0].t), t1 = new Date(cs[cs.length - 1].t), fd = t => t.toLocaleDateString('en-US', d.tf === '1w' ? {month: 'short', year: 'numeric'} : {month: 'short', day: 'numeric'}) + (d.tf === '1d' || d.tf === '1w' ? '' : ' ' + t.toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'}));
+  const t0 = new Date(cs[0].t), t1 = new Date(cs[cs.length - 1].t), fd = t => t.toLocaleDateString('en-US', d.tf === '1w' ? {month: 'short', year: 'numeric'} : {month: 'short', day: 'numeric'}) + (d.tf === '1d' || d.tf === '1w' || W - R < 230 ? '' : ' ' + t.toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'}));
   g += `<text x="2" y="${H - 4}" fill="#5f6b7d" font-size="10">${fd(t0)}</text><text x="${W - R - 2}" y="${H - 4}" fill="#5f6b7d" font-size="10" text-anchor="end">${fd(t1)}</text>`;
   return `<svg data-sym="${esc(s)}" viewBox="0 0 ${W} ${H}">${g}</svg>`;
 }
 function drawLevelCard(s) {
-  const el = document.querySelector(`.lcard[data-sym="${CSS.escape(s)}"]`); if (!el) return renderLevels();
+  const el = document.querySelector(`.lcard[data-sym="${CSS.escape(s)}"]`); if (!el) { if (shownSyms().includes(s)) renderLevels(); return; }
   const tf = levelTF();
   el.querySelectorAll('.tfs button').forEach(b => b.classList.toggle('on', b.dataset.tf === tf));
   el.querySelector('.chart').innerHTML = levelSVG(s); wireLevelChart(el.querySelector('svg'), s);
 }
 function renderLevels() {
-  const syms = levelSyms();
-  ext('levels', '<span class="hint">time frame changes all charts · click chart = add my level (red above price, green below) · drag = move · click my line = alert on/off · right-click = delete</span>');
-  body('levels').innerHTML = `<div class="lgrid">${syms.map(s => {
-    const tf = levelTF();
-    return `<div class="lcard" data-sym="${esc(s)}"><div class="top"><span class="sym">${esc(labelOf(s))}</span><span class="d">${esc(nameOf(s))}</span>
-      <span class="tfs" style="margin-left:auto">${TFS.map(t => `<button data-tf="${t}" class="${t === tf ? 'on' : ''}">${t === '1d' ? 'D' : t === '1w' ? 'W' : t}</button>`).join('')}</span></div><div class="chart">${levelSVG(s)}</div></div>`;
-  }).join('')}</div>`;
+  const all = levelSyms(), syms = shownSyms(), one = S.single, g = levelGrid(), fit = one || g === 'fit', tf = levelTF(), help = 'Time frame changes all charts. Click a chart = add my level (red above price, green below). Drag = move. Click my line = alert on/off. Right-click = delete.';
+  const tfs = `<span class="tfs">${TFS.map(t => `<button data-tf="${t}" class="${t === tf ? 'on' : ''}">${t === '1d' ? 'D' : t === '1w' ? 'W' : t}</button>`).join('')}</span>`;
+  const views = `<span class="lview"><button data-v="all" class="${one ? '' : 'on'}" title="Show every chart">All</button><button data-v="one" class="${one ? 'on' : ''}" title="Show one big chart and pick the ticker">Single</button></span>`;
+  const tickers = `<span class="lticks">${all.map(s => `<button data-s="${esc(s)}" class="${s === syms[0] ? 'on' : ''}" title="${esc(nameOf(s))}">${esc(labelOf(s))}</button>`).join('')}</span>`;
+  ext('levels', `${views}${one ? tickers : `<span class="lgridpick">${GRIDS.map(x => `<button data-g="${x}" class="${x === g ? 'on' : ''}" title="${x === 'fit' ? 'Size the charts so they all fit on the screen' : x + (x === 1 ? ' chart' : ' charts') + ' wide'}">${x === 'fit' ? 'Fit screen' : x + ' wide'}</button>`).join('')}</span>`}${fit ? tfs : ''}<span class="hint" title="${help}">${fit && !one ? '' : 'click chart = add my level · drag = move · click my line = alert on/off · right-click = delete'}</span>`);
+  $('#sec-levels .ext').querySelectorAll('.lview button').forEach(b => b.onclick = () => setLevelView(b.dataset.v === 'one'));
+  $('#sec-levels .ext').querySelectorAll('.lticks button').forEach(b => b.onclick = () => setLevelOne(b.dataset.s));
+  $('#sec-levels .ext').querySelectorAll('.lgridpick button').forEach(b => b.onclick = () => setLevelGrid(b.dataset.g === 'fit' ? 'fit' : +b.dataset.g));
+  $('#sec-levels .ext').querySelectorAll('.tfs button').forEach(b => b.onclick = () => setLevelTF(b.dataset.tf, syms[0]));
+  S.lay = levelLayout();
+  const gone = Object.keys(S.userLevels).filter(s => !all.includes(s) && S.userLevels[s].length);
+  body('levels').innerHTML = `<div class="lgrid" style="grid-template-columns:repeat(${S.lay.cols},minmax(0,1fr))">${syms.map(s => {
+    const r = RANKED.indexOf(s), wt = r < 0 ? '' : `<span class="wt" title="Nasdaq-100 index weight, checked once a day${ESTIMATED.has(s) ? '. Estimate: joins the index on Dec 21, no published weight yet' : weightDate ? '. As of ' + weightDate : ''}">#${r + 1} · ${fmt(WEIGHT[s], 2)}%${ESTIMATED.has(s) ? ' est.' : ''}</span>`;
+    return `<div class="lcard" data-sym="${esc(s)}"><div class="top"><span class="sym">${esc(labelOf(s))}</span><span class="d">${esc(nameOf(s))}</span>${wt}${fit ? '' : tfs}</div><div class="chart">${levelSVG(s)}</div></div>`;
+  }).join('')}</div>${gone.length ? `<div class="hint" style="margin-top:8px">Your levels on charts not shown (alerts still work): ${gone.map(s => S.userLevels[s].map((u, i) => `<span class="lgone">${esc(labelOf(s))} ${fmtSym(s, u.p)}${u.alert ? ' 🔔' : ''} <button data-s="${esc(s)}" data-i="${i}" title="Delete this level">×</button></span>`).join('')).join('')}</div>` : ''}`;
+  body('levels').querySelectorAll('.lgone button').forEach(b => b.onclick = () => { S.userLevels[b.dataset.s].splice(+b.dataset.i, 1); store('userLevels', S.userLevels); renderLevels(); });
   body('levels').querySelectorAll('.lcard').forEach(el => {
     const s = el.dataset.sym;
     el.querySelectorAll('.tfs button').forEach(b => b.onclick = () => setLevelTF(b.dataset.tf, s));
     const svg = el.querySelector('svg'); if (svg) wireLevelChart(svg, s);
   });
 }
+let lvTimer; addEventListener('resize', () => { clearTimeout(lvTimer); lvTimer = setTimeout(() => { if (isOn('levels')) renderLevels(); }, 200); });   // redraw at the new window size
 function wireLevelChart(svg, s) {
   if (!svg || !S.candles[s] || !S.candles[s].cs) return;
   const G = levelGeom(s);
   const vy = ev => { const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()).y; };
-  const near = y => { const u = S.userLevels[s] || []; let best = -1, bd = 7; u.forEach((l, i) => { const d = Math.abs(G.Y(l.p) - y); if (d < bd) { bd = d; best = i; } }); return best; };
+  const near = y => { const u = S.userLevels[s] || []; let best = -1, bd = 7; u.forEach((l, i) => { const d = Math.abs(G.Y(Math.min(Math.max(l.p, G.lo), G.hi)) - y); if (d < bd) { bd = d; best = i; } }); return best; };
   let drag = null;
   svg.onmousedown = ev => { if (ev.button !== 0) return; const y = vy(ev); drag = {i: near(y), y0: y, moved: false}; ev.preventDefault(); };
   svg.onmousemove = ev => {
@@ -1447,6 +1435,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   loadBrief();
   loadMacroStrip();
   setInterval(loadBrief, CONFIG.BRIEF_REFRESH_MIN * 60e3);
+  checkWeights();
   await refreshAll();
   setInterval(loadDaily, CONFIG.DAILY_REFRESH_MIN * 60e3);
   loadLive(); setInterval(loadLive, CONFIG.LIVE_QUOTES_SEC * 1000);

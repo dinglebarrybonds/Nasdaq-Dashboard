@@ -10,7 +10,7 @@ Made by Dinglebarrybonds. Free to use. This is not investment advice.
 - **Economy and earnings**: the latest data releases, this week's economic calendar, recent earnings with takeaways, and this week's earnings calendar.
 - **Breadth**: how many Nasdaq-100 stocks are above their 20, 50 and 200-day averages, with a 90-day history. It also shows where the index futures (NQ, ES, RTY, YM), gold, oil, the 10-year note, VIX futures and the dollar index sit against the same averages.
 - **Leaders and laggards**: advancers and decliners plus a heat map.
-- **Charts**: intraday and key-level charts for SPY, QQQ, IWM, DIA and the largest stocks.
+- **Levels**: charts for SPY, QQQ, IWM, DIA, VIX and the 12 biggest Nasdaq-100 companies by index weight (checked once a day), from 1 minute to weekly. Show them 1 to 4 wide, fit them all on the screen, or switch to Single for one big chart. Click a chart to add your own levels and get an alert when price reaches them.
 - **Alerts and event pop-ups**: a pop-up one minute before each economic release.
 
 It works right away with Yahoo Finance prices, which are delayed about 10 to 15 minutes. You don't need an account or a key. For live prices, connect a **free Alpaca account (recommended)**, or your own Webull or Charles Schwab account.
