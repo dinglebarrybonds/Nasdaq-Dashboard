@@ -26,7 +26,7 @@
   "build": {
     "appId": "com.dinglebarrybonds.nqdashboard",
     "productName": "Nasdaq Dashboard",
-    "artifactName": "Nasdaq-Dashboard-Setup-${version}.${ext}",
+    "artifactName": "Nasdaq-Dashboard-Windows-Setup-${version}.${ext}",
     "directories": {
       "output": "dist"
     },

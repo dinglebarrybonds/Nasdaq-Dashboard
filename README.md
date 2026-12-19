@@ -7,16 +7,32 @@ Made by Dinglebarrybonds. Free to use. This is not investment advice.
 ## What's in it
 
 - **Morning brief**: one calendar with this week's economic events and earnings, today's releases with results and a bullish / neutral / bearish rating for each release, a quick "what to watch today" prep, and the main stories with the day's top headlines inside the topic they belong to (click a headline to read it). It updates several times each weekday.
+
+  ![The morning brief with the week's calendar and the main stories](images/brief.png)
+
 - **Economy and earnings**: the key reports (inflation, jobs, jobless claims, retail sales, GDP and the ISM surveys; click one for what happened, why it matters and how it has moved over the past year), and one list of this quarter's large earnings reports (results, estimates and stock move); click a company for the full takeaways.
+
+  ![The Economy section with the CPI report opened](images/economy.png)
+
+  ![The earnings list with the Micron report opened](images/earnings.png)
+
 - **Breadth**: how many Nasdaq-100 stocks are above their 20, 50 and 200-day averages, with a 90-day history, and how many are above the previous day's high, below its low, or inside the range. It also shows where the index futures (NQ, ES, RTY, YM), gold, oil, the 10-year note, VIX futures and the dollar index sit against the same averages.
+
+  ![The Breadth section](images/breadth.png)
+
 - **Leaders and laggards**: advancers and decliners plus a heat map.
+
+  ![Advancers, decliners and the heat map](images/leaders.png)
+
 - **Levels**: connect free live data, set your price levels and receive alerts when they are hit. Customize the grid to whatever tickers you want. Monitor the market in real time.
+
+  ![Four charts with price levels and alerts set](images/levels.png)
 
 It works right away with Yahoo Finance prices, which are delayed about 10 to 15 minutes. The strip at the top (Nasdaq-100, S&P 500, chip stocks, IWM, DIA, VIX, 10-year yield, dollar index, gold, Bitcoin) is real-time for everyone. You don't need an account or a key. For live prices, connect a **free Alpaca account (recommended)**, or your own Webull or Charles Schwab account.
 
 ## Install (Windows)
 
-1. Open the **Releases** page of this repository and download `Nasdaq-Dashboard-Setup-<version>.exe`.
+1. Open the **Releases** page of this repository and download the file with **Windows-Setup** in its name.
 2. Run it. Windows may show "Windows protected your PC" because the app is not code-signed. Click **More info**, then **Run anyway**.
 3. The app installs for your user only and opens. Use the **Nasdaq Dashboard** shortcut after that.
 
