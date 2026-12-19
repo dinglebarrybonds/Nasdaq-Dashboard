@@ -151,6 +151,7 @@ ul.mb-pts{margin:3px 0 0 16px;padding:0} ul.mb-pts li{margin:1px 0}
 #conn .row{display:flex;gap:14px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:12px 0}
 #conn .row button{flex:none;padding:7px 14px;font-size:14px}#conn .st{color:var(--dim);font-size:13px}#conn .st.ready{color:var(--green)}
 #conn .about{color:#b8c2d0;font-size:13px}#conn .tag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:4px;background:#14532d;color:#bbf7d0;font-size:11px;font-weight:700;letter-spacing:.04em}#conn .rec button{background:#2f74e0;border-color:#2f74e0;color:#fff}
+#conn .btns{flex:none;display:flex;flex-direction:column;gap:6px;width:124px}#conn .row button.def{background:none;border:1px solid #35507a;color:var(--text)}#conn .row button.def.on{border-color:transparent;color:var(--green);cursor:default}
 #conn .x{position:absolute;top:6px;right:8px;margin:0;padding:0;width:32px;height:32px;font-size:26px;line-height:1;background:none;border:0;color:#c3ccd9;cursor:pointer}
 #evpop{position:fixed;inset:0;z-index:200;display:none;place-items:center;background:rgba(5,8,12,.55)}
 #evpop.on{display:grid}
@@ -180,7 +181,7 @@ header #nqUpd span{flex:1}
   <span class="spacer"></span>
   <label title="Pop up in the middle of the screen 1 minute before each event in today's economic calendar"><input type="checkbox" id="evAlerts"> event pop-ups</label>
   <label title="Show a pop-up for every new intraday alert"><input type="checkbox" id="popAlerts"> pop up alerts</label>
-  <select id="sourceSel" title="Where the price data comes from">
+  <select id="sourceSel" title="Where the price data comes from. To choose the one the dashboard opens with, click Connect live data, then Make default.">
     <option value="alpaca">Alpaca (live, free) · Recommended</option>
     <option value="yahoo">Yahoo (delayed, no login)</option>
     <option value="webull">Webull (live)</option>
@@ -200,9 +201,11 @@ new MutationObserver(() => { const u = document.querySelector('body > #nqUpd'); 
 <div id="conn" role="dialog" aria-modal="true" aria-labelledby="connT"><div class="box"><button type="button" id="connX" class="x" title="Close" aria-label="Close">×</button>
   <h3 id="connT">Connect live data</h3>
   <p>The dashboard works right away with Yahoo prices, about 10-15 minutes delayed. For live prices, connect one of these. Your keys stay on this computer.</p>
-  <div class="row rec"><div><b>Alpaca</b> <span class="tag">RECOMMENDED · EASIEST</span><div class="about">Free, ready in minutes, no approval wait or weekly sign-in. Live prices come from one exchange (IEX) and can be a few cents off.</div><div class="st" id="conn-alpaca">Checking…</div></div><button type="button" data-src="alpaca">Set up</button></div>
-  <div class="row"><div><b>Webull</b><div class="about">Full-market prices and volume. Needs a Webull account, approval (1 to 2 business days or more) and a data subscription.</div><div class="st" id="conn-webull">Checking…</div></div><button type="button" data-src="webull">Set up</button></div>
-  <div class="row"><div><b>Charles Schwab</b><div class="about">Needs a Schwab account and approval (can take a few days). You sign in again every 7 days.</div><div class="st" id="conn-schwab">Checking…</div></div><button type="button" data-src="schwab">Set up</button></div>
+  <p>Your <b>default</b> is the source the dashboard opens with. The list at the top switches sources any time.</p>
+  <div class="row rec"><div><b>Alpaca</b> <span class="tag">RECOMMENDED · EASIEST</span><div class="about">Free, ready in minutes, no approval wait or weekly sign-in. Live prices come from one exchange (IEX) and can be a few cents off.</div><div class="st" id="conn-alpaca">Checking…</div></div><div class="btns"><button type="button" data-src="alpaca">Set up</button><button type="button" class="def" data-def="alpaca" hidden>Make default</button></div></div>
+  <div class="row"><div><b>Webull</b><div class="about">Full-market prices and volume. Needs a Webull account, approval (1 to 2 business days or more) and a data subscription.</div><div class="st" id="conn-webull">Checking…</div></div><div class="btns"><button type="button" data-src="webull">Set up</button><button type="button" class="def" data-def="webull" hidden>Make default</button></div></div>
+  <div class="row"><div><b>Charles Schwab</b><div class="about">Needs a Schwab account and approval (can take a few days). You sign in again every 7 days.</div><div class="st" id="conn-schwab">Checking…</div></div><div class="btns"><button type="button" data-src="schwab">Set up</button><button type="button" class="def" data-def="schwab" hidden>Make default</button></div></div>
+  <div class="row"><div><b>Yahoo</b><div class="about">About 10-15 minutes delayed. No account needed.</div><div class="st ready">Always available</div></div><div class="btns"><button type="button" class="def" data-def="yahoo">Make default</button></div></div>
 </div></div>
 <div id="toasts"></div>
 
@@ -434,7 +437,8 @@ const enc = s => encodeURIComponent(s);
    ===================================================================== */
 const S = {
   dailyBase: {}, dailyLastT: {}, live: null,
-  pref: load('source', 'yahoo'), source: load('source', 'yahoo'), daily: {}, dailyT: null,
+  pref: load('defSource', '') || load('source', 'yahoo'), source: load('defSource', '') || load('source', 'yahoo'),   // the chosen default, else the last one picked, else Yahoo
+  daily: {}, dailyT: null,
   intra: {}, alertState: {}, alerts: [],
   candles: {}, autoLevels: {}, levelsTF: load('levelsTF', {}), userLevels: load('userLevels', {}), levelState: {},
 };
@@ -574,8 +578,6 @@ async function proxyUpFor(src) { try { const j = await fetchJSON(proxyBase(src) 
 async function proxyUp() { return proxyUpFor(S.source === 'mock' ? 'yahoo' : S.source); }
 
 async function pickSource() {
-  // Yahoo is the default. Someone who connected a live source but never used the list gets that source.
-  if (!load('source', '')) for (const s of Object.keys(LIVE_SRC)) if (await proxyUpFor(s)) { S.pref = s; break; }
   if (isLive(S.pref) && await proxyUpFor(S.pref)) return S.pref;
   if (await proxyUpFor('yahoo')) {
     if (isLive(S.pref) && S.source !== 'yahoo') { const c = await connState(S.pref); toast(`Using Yahoo (delayed) for now. ${c.message}`, 'err', 15000); }
@@ -587,17 +589,31 @@ async function pickSource() {
 
 /* ---------- Connect live data ---------- */
 let connTimer = null, connWant = null;   // connWant: the source picked in the list that still needs connecting
+const defaultSource = () => load('defSource', '') || load('source', 'yahoo');
+function drawDefault() {   // mark the default source in the window and in the list
+  const d = defaultSource();
+  document.querySelectorAll('#conn .def').forEach(b => { const on = b.dataset.def === d; b.textContent = on ? '✓ Default' : 'Make default'; b.classList.toggle('on', on); });
+  for (const o of $('#sourceSel').options) { o.dataset.name = o.dataset.name || o.text; const t = o.dataset.name + (o.value === d ? ' ✓ default' : ''); if (o.text !== t) o.text = t; }
+}
+function makeDefault(src) {
+  if (src === defaultSource() && load('defSource', '')) return;
+  store('defSource', src);
+  if (src === S.source) { S.pref = src; store('source', src); drawDefault(); } else useSource(src);
+  toast(`${LIVE_SRC[src] || 'Yahoo'} is now your default. The dashboard will open with it.`, 'up', 8000);
+}
 async function drawConn() {
+  drawDefault();
   await Promise.all(Object.keys(LIVE_SRC).map(async s => {
     const c = await connState(s), e = $('#conn-' + s);
     e.textContent = c.message || c.state; e.className = 'st ' + c.state;
     document.querySelector(`#conn [data-src=${s}]`).textContent = {ready: 'Manage', login: 'Sign in', setup: 'Set up'}[c.state] || 'Open';
+    document.querySelector(`#conn [data-def=${s}]`).hidden = c.state !== 'ready' && defaultSource() !== s;
     if (c.state === 'ready' && connWant === s && $('#conn').classList.contains('on')) { closeConn(); useSource(s); toast(`${LIVE_SRC[s]} is connected: live prices are on.`, 'up', 8000); }
   }));
 }
 function openConn(want) { connWant = want || null; $('#conn').classList.add('on'); $('#connX').focus(); drawConn(); clearInterval(connTimer); connTimer = setInterval(drawConn, 3000); }
 function closeConn() { clearInterval(connTimer); connWant = null; $('#conn').classList.remove('on'); $('#sourceSel').value = S.source === 'mock' ? S.pref : S.source; }
-function useSource(src) { S.pref = src; store('source', src); S.live = null; refreshAll(); }
+function useSource(src) { S.pref = src; store('source', src); S.live = null; drawDefault(); refreshAll(); }
 async function chooseSource(src) {
   if (!isLive(src) || await proxyUpFor(src)) return useSource(src);
   openConn(src);   // not connected yet: keep the current prices and show how to connect
@@ -1341,10 +1357,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('#popAlerts').checked = load('popAlerts', false);
   $('#popAlerts').onchange = e => store('popAlerts', e.target.checked);
   $('#refreshBtn').onclick = () => refreshAll();
-  $('#sourceSel').value = S.pref;
+  $('#sourceSel').value = S.pref; drawDefault();
   $('#sourceSel').onchange = e => chooseSource(e.target.value);
   $('#connectBtn').onclick = () => openConn(); $('#connX').onclick = closeConn;
-  $('#conn').onclick = e => { const s = e.target.dataset.src; if (s) { connWant = s; window.open(proxyBase(s).replace('/api', '/connect'), '_blank'); } else if (e.target.id === 'conn') closeConn(); };
+  $('#conn').onclick = e => { const s = e.target.dataset.src, d = e.target.dataset.def; if (d) makeDefault(d); else if (s) { connWant = s; window.open(proxyBase(s).replace('/api', '/connect'), '_blank'); } else if (e.target.id === 'conn') closeConn(); };
   loadAlerts();
   buildSections();
   SECTIONS.forEach(s => { if (isOn(s.id) && s.id !== 'levels') renderSection(s.id); });

@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.19-7",
-  "notes": "The update bar now shows at the top of the dashboard.",
+  "version": "2026.12.19-9",
+  "notes": "Choose your default data source in Connect live data. The update bar now shows at the top.",
   "min_app": "1.2.0",
   "files": [
     "ndx-breadth-dashboard.html",
@@ -8,5 +8,5 @@
     "morning-brief.js",
     "dashboard.ico"
   ],
-  "hash": "27959375e6e5cda7"
+  "hash": "aeecbb2696f01c91"
 }
