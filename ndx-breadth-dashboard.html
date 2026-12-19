@@ -21,7 +21,7 @@ a{color:var(--blue);text-decoration:none} a:hover{text-decoration:underline}
 header{position:sticky;top:0;z-index:20;background:#0d1118;border-bottom:1px solid var(--line);padding:8px 12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 header h1{font-size:14px;letter-spacing:.06em;margin:0 8px 0 0;font-weight:700}
 .badge{padding:2px 8px;border-radius:3px;font-weight:700;font-size:11px;letter-spacing:.04em}
-.badge.live{background:var(--green-bg);color:var(--green);border:1px solid var(--green)}
+.badge.live{padding:0;font-weight:400;letter-spacing:0;color:#fff}
 .badge.mock{background:#1e2430;color:#9aa4b2;border:1px solid var(--grey)}
 .badge.loading{background:var(--yellow-bg);color:var(--yellow);border:1px solid var(--yellow)}
 #credit{color:var(--dim);font-size:11px;margin-right:6px} #credit #updated{color:#b8c2d0}
@@ -103,14 +103,11 @@ th.adth.on{color:#60a5fa}
 .cal td{white-space:normal}
 .src{color:var(--dim);font-size:11px;margin-top:8px;word-break:break-all}
 /* morning brief */
-.mb-asof{font-weight:700;padding:2px 9px;border-radius:3px;background:var(--yellow-bg);color:var(--yellow);border:1px solid var(--yellow);font-size:11.5px}
-.mb-asof.fresh{background:var(--green-bg);color:var(--green);border-color:var(--green)}
+.mb-asof{color:#fff;font-size:11.5px}
 .mb-chip{display:inline-block;padding:1px 7px;border-radius:3px;font-size:10.5px;font-weight:700;letter-spacing:.04em;white-space:nowrap;text-transform:uppercase}
 .mb-bull,.mb-bullish-mild,.mb-neutral-bull,.mb-beat,.mb-cool{background:var(--green-bg);color:var(--green)}
 .mb-bear,.mb-bearish-mild,.mb-neutral-bear,.mb-miss,.mb-hot{background:var(--red-bg);color:var(--red)}
 .mb-neutral,.mb-inline,.mb-unknown{background:#1e2430;color:#9aa4b2}
-.mb-outlook{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;margin-bottom:10px}
-.mb-outlook .mb-chip{font-size:11.5px;padding:3px 9px;margin-top:1px}
 .mb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:6px}
 .mb-card{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:6px 9px;font-size:12px}
 .mb-card .hd{display:flex;gap:7px;align-items:center;margin-bottom:3px;flex-wrap:wrap}
@@ -1388,16 +1385,17 @@ function renderBrief() {
   if (!B) { body('brief').innerHTML = `<div class="empty">${esc(S.briefErr || 'Loading the morning brief…')}</div>`; return; }
   const fresh = B.date === etDate();
   $('#sec-brief h2').textContent = 'MORNING BRIEF · ' + String(B.label || B.date || '').toUpperCase();
-  ext('brief', `<span class="mb-asof ${fresh ? 'fresh' : ''}" title="Green = today's brief. Updates weekdays at 5:30 AM (before data), 8:35 AM (8:30 releases), 9:46 AM (9:45 releases and the open), 10:01 AM (10:00 releases) and 11:31 AM (midday); Saturday and Sunday at 5:00 AM and 6:01 PM. All times ET.">${esc(B.asof || '')}</span>`
+  ext('brief', `<span class="mb-asof" title="Updates weekdays at 5:30 AM (before data), 8:35 AM (8:30 releases), 9:46 AM (9:45 releases and the open), 10:01 AM (10:00 releases) and 11:31 AM (midday); Saturday and Sunday at 5:00 AM and 6:01 PM. All times ET.">${esc(B.asof || '')}</span>`
     + (fresh ? '' : ' <span class="r" style="font-weight:700">not today\'s brief</span>')
     + (S.briefSrc === 'local' ? ' <span class="r" style="font-weight:700">GitHub unavailable: showing local copy</span>' : ''));
   status('brief', `checked ${new Date(S.briefChecked).toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'})} · rechecks every ${CONFIG.BRIEF_REFRESH_MIN} min`);
   let h = '';
-  if (B.outlook) h += `<div class="mb-outlook">${bchip(B.outlook.rating)}<div>${esc(B.outlook.text)}</div></div>`;
   // Hormuz lives inside GEOPOLITICS as its first bullet (older briefs had a separate HORMUZ card)
   let items = (B.items || []).slice(); const hz = items.findIndex(it => it.tag === 'HORMUZ'), gp = items.find(it => it.tag === 'GEOPOLITICS');
   if (hz >= 0 && gp) { gp.bullets = [['Hormuz', items[hz].text || ''], ...(gp.bullets || []).filter(b => !(Array.isArray(b) && /hormuz/i.test(b[0])))]; items.splice(hz, 1); }
   items = joinFedRates(items);
+  // The brief's short summary is the OVERVIEW card (user choice), in place of the longer overview bullets the brief also writes
+  if (B.outlook && B.outlook.text) items = [{tag: 'OVERVIEW', rating: B.outlook.rating, why: '', text: B.outlook.text}, ...items.filter(it => it.tag !== 'OVERVIEW')];
   const calCols = todayEvents().length ? 2 : 1;   // today's calendar is 2 wide when there are events to list
   h += weekCals(B);
   h += `<div class="mb-grid">${todayCalCard(B)}${items.map((it, i) => `<div class="mb-card${lastWide(i, items.length, calCols)}"><div class="hd"><span class="mb-tag">${i + 2}. ${esc(it.tag)}</span>${bchip(it.rating)}<span class="mb-why">${esc(it.why)}</span></div>${it.text ? `<div>${esc(it.text)}</div>` : ''}${(it.bullets || []).length ? `<ul class="mb-pts">${it.bullets.map(b => Array.isArray(b) ? `<li><b>${esc(b[0])}:</b> ${esc(b[1])}</li>` : `<li>${esc(b)}</li>`).join('')}</ul>` : ''}</div>`).join('')}</div>`;
