@@ -36,6 +36,7 @@ html{color-scheme:dark}
 select,button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:3px;padding:3px 8px;font:inherit;cursor:pointer}
 button:hover{border-color:#3a4558}
 .spacer{flex:1}
+.hgrp{display:flex;gap:10px;align-items:center;white-space:nowrap;margin-left:auto}
 #sectionsBar{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:6px 12px;border-bottom:1px solid var(--line);background:#0d1118}
 #sectionsBar .lbl{color:var(--dim);font-weight:700;letter-spacing:.06em;margin-right:4px}
 #sectionsBar button{font-size:11px;padding:2px 7px;color:var(--dim)}
@@ -132,7 +133,7 @@ th.adth.on{color:#60a5fa}
 .clk{margin-left:12px;font-size:11.5px;font-weight:600;letter-spacing:0;text-transform:none;color:#7db4ff}.newt{margin-left:7px;padding:0 5px;border-radius:3px;font-size:9.5px;font-weight:700;background:#1d3a63;color:#a9ccff}
 .econq table.in2{width:auto;margin:8px 0 4px 16px}.econq .in2 th,.econq .in2 td{padding:2px 18px 2px 0}.ech{display:flex;flex-wrap:wrap;gap:4px 36px;margin:10px 0 2px 16px}.ech .ct{font-size:11.5px;font-weight:600;color:#c3ccd8}.mspark{vertical-align:middle;margin-right:8px}
 .ecb{display:block;margin:4px 0 2px;max-width:100%}.ecb text{fill:#8b98a9;font:10.5px var(--mono);text-anchor:middle}.ecb text.k{font-size:10px}.ecb text.on{fill:#fff;font-weight:700}.ecb rect{fill:#33435a}.ecb rect.on{fill:#7db4ff}
-.earnq{max-height:640px;overflow:auto;color-scheme:dark}.earnq thead th{position:sticky;top:0;background:#10151d;z-index:1}
+.earnq td{padding-top:2px;padding-bottom:2px}.earnq{max-height:270px;overflow:auto;color-scheme:dark}.earnq thead th{position:sticky;top:0;background:#10151d;z-index:1}
 details.mb-more{margin-top:8px;border:1px solid var(--line);border-radius:4px;background:#10151d}
 details.mb-more>summary{cursor:pointer;padding:5px 10px;font-weight:700;font-size:11.5px;letter-spacing:.05em;color:#b8c2d0}
 details.mb-more>div{padding:6px 10px 10px}
@@ -192,13 +193,11 @@ header #nqUpd span{flex:1}
 <body>
 <header>
   <h1>Nasdaq-Dashboard</h1>
-  <span id="credit" title="Date of the latest dashboard update">Made by Dinglebarrybonds · updated <span id="updated">Dec 19, 2026</span> <span id="ver" data-build="38"></span></span>
+  <span id="credit" title="Date of the latest dashboard update">Made by Dinglebarrybonds · updated <span id="updated">Dec 19, 2026</span> <span id="ver" data-build="39"></span></span>
   <span id="srcBadge" class="badge loading">LOADING</span>
   <span id="asof"></span>
   <span id="progress"></span>
   <span class="spacer"></span>
-  <label title="Pop up in the middle of the screen 1 minute before each event in today's economic calendar"><input type="checkbox" id="evAlerts"> event pop-ups</label>
-  <label title="Show a pop-up for new alerts on the tickers in the Levels section"><input type="checkbox" id="popAlerts"> pop up alerts</label>
   <select id="sourceSel" title="Where the price data comes from. To choose the one the dashboard opens with, click Connect live data, then Make default.">
     <option value="alpaca">Alpaca (live, free) · Recommended</option>
     <option value="yahoo">Yahoo (delayed, no login)</option>
@@ -206,7 +205,11 @@ header #nqUpd span{flex:1}
     <option value="schwab">Schwab (live)</option>
   </select>
   <button id="connectBtn" title="Connect a free Alpaca account, or your own Webull or Schwab account, for live prices">Connect live data</button>
-  <button id="refreshBtn" title="Reload prices and the morning brief, and check for a dashboard update">Refresh</button>
+  <span class="hgrp">
+    <label title="Pop up in the middle of the screen 1 minute before each event in today's economic calendar"><input type="checkbox" id="evAlerts"> event pop-ups</label>
+    <label title="Show a pop-up for new alerts on the tickers in the Levels section"><input type="checkbox" id="popAlerts"> pop up alerts</label>
+    <button id="refreshBtn" title="Reload prices and the morning brief, and check for a dashboard update">Refresh</button>
+  </span>
   <div id="mstrip" class="mstrip"><span class="d">Market strip loading…</span></div>
 </header>
 <script>
@@ -1791,7 +1794,7 @@ function renderEcon() {
   const BE = S.brief && S.brief.econ;
   if (BE && BE.items) {
     $('#sec-econ h2').innerHTML = 'ECONOMY · KEY REPORTS' + CLICK_NOTE;
-    ext('econ', ''); status('econ', 'updates with the morning brief (5:30 and 8:35 AM ET)');
+    ext('econ', ''); status('econ', 'updates with the morning brief');
     body('econ').innerHTML = econFromBrief(BE);
     return;
   }
@@ -1881,6 +1884,14 @@ function earnToggle(e) {
   tr.setAttribute('aria-expanded', on); tr.querySelector('.ar').textContent = on ? '▼' : '▶';
 }
 document.addEventListener('click', earnToggle); document.addEventListener('keydown', earnToggle);
+// The list is 10 companies tall; opened details make it taller (up to 640px) so they can be read without a tiny window.
+function earnFit() {
+  const box = $('.earnq'); if (!box || !box.offsetParent) return;
+  const rows = [...box.querySelectorAll('tr.ec')], h = rows.length && rows[0].offsetHeight; if (!h) return;
+  const open = [...box.querySelectorAll('tr.eb')].reduce((s, x) => s + x.offsetHeight, 0);
+  box.style.maxHeight = Math.min(640, box.querySelector('thead').offsetHeight + rows.slice(0, 10).reduce((s, x) => s + x.offsetHeight, 0) + open) + 'px';
+}
+['click', 'keydown', 'resize'].forEach(x => window.addEventListener(x, () => setTimeout(earnFit, 0)));
 /* Earnings recap from the morning brief (shown in the Earnings section) */
 function earningsFromBrief(R) {
   const list = earnList(R); if (!list.length) return '<div class="empty">No large company has reported yet this quarter.</div>';
@@ -1891,8 +1902,8 @@ function renderEarnings() {
   const R = S.brief && S.brief.earnings;
   if (R && R.items) {
     $('#sec-earnings h2').innerHTML = 'EARNINGS THIS QUARTER' + CLICK_NOTE;
-    ext('earnings', ''); status('earnings', 'updates with the morning brief (5:30 and 8:35 AM ET)');
-    const sc = $('.earnq'), top = sc ? sc.scrollTop : 0; body('earnings').innerHTML = earningsFromBrief(R); if (top && $('.earnq')) $('.earnq').scrollTop = top;
+    ext('earnings', ''); status('earnings', 'updates with the morning brief');
+    const sc = $('.earnq'), top = sc ? sc.scrollTop : 0; body('earnings').innerHTML = earningsFromBrief(R); earnFit(); if (top && $('.earnq')) $('.earnq').scrollTop = top;
     return;
   }
   const E = EARNINGS; $('#sec-earnings h2').textContent = 'EARNINGS RECAP: LARGE NASDAQ-100 AND S&P 500 REPORTS' + (E.asof ? ' · AS OF ' + E.asof : '');
@@ -2170,7 +2181,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('#evpop').onclick = e => { if (e.target.id === 'evpop') hideEventPop(); };
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { hideEventPop(); if ($('#conn').classList.contains('on')) closeConn(); } });
   setInterval(checkEventPops, 5000);
-  $('#popAlerts').checked = load('popAlerts', false);
+  $('#popAlerts').checked = load('popAlerts', true);
   $('#popAlerts').onchange = e => store('popAlerts', e.target.checked);
   $('#refreshBtn').onclick = refreshEverything;
   $('#sourceSel').value = S.pref; drawDefault();
