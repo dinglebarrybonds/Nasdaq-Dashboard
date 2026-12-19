@@ -444,7 +444,7 @@ const S = {
   pref: load('defSource', '') || load('source', 'yahoo'), source: load('defSource', '') || load('source', 'yahoo'),   // the chosen default, else the last one picked, else Yahoo
   daily: {}, dailyT: null,
   intra: {}, alertState: {}, alerts: [],
-  candles: {}, autoLevels: {}, weekLevels: {}, levelsTF: load('levelsTF', {}), userLevels: load('userLevels', {}), levelState: {},
+  candles: {}, autoLevels: {}, weekLevels: {}, levelsTF: load('levelsTFAll', '1h'), userLevels: load('userLevels', {}), levelState: {},
 };
 
 /* =====================================================================
@@ -1057,7 +1057,13 @@ function renderAlerts() {
    Levels: support / resistance
    ===================================================================== */
 const TFS = ['1m', '5m', '15m', '30m', '1h', '4h', '1d', '1w'];
-const tfOf = s => { const t = S.levelsTF[s] || '1h'; return TFS.includes(t) ? t : '1h'; };
+// One time frame for all levels charts (user choice): a click on any chart switches every chart.
+const levelTF = () => TFS.includes(S.levelsTF) ? S.levelsTF : '1h';
+async function setLevelTF(tf, first) {
+  if (tf === levelTF()) return;
+  S.levelsTF = tf; store('levelsTFAll', tf); S.candles = {}; renderLevels();
+  await pool([first, ...levelSyms().filter(s => s !== first)], CONFIG.FETCH_CONCURRENCY, async s => { if (levelTF() === tf) await loadLevelSym(s); });   // the clicked chart loads first
+}
 // No futures here or in the intraday charts (user choice): they only appear in the daily FUTURES table.
 const levelSyms = () => [...CONFIG.LEVELS_ETFS, ...CONFIG.LEVELS_STOCKS];
 // Levels from weekly candles only. A spot counts when a weekly high or low stands out from the weeks around it AND
@@ -1101,14 +1107,15 @@ async function weeklyLevels(s, shown) {
   catch (e) { return hit && hit.mock === mock ? hit.lv : []; }
 }
 async function loadLevelSym(s, draw = true) {
-  const tf = tfOf(s);
+  const tf = levelTF();
   try {
     const cs = S.source === 'mock' ? mockCandles(s) : tf === '1w' ? await weeklyCandles(s) : (await fetchJSON(api(`/hourly/${enc(s)}?bars=${CONFIG.LEVELS_BARS}&tf=${tf}`))).candles;
+    if (levelTF() !== tf) return;   // another time frame was picked while this one loaded
     S.candles[s] = {tf, cs}; S.autoLevels[s] = await weeklyLevels(s, tf === '1w' || S.source === 'mock' ? cs : null);
-    if (tfOf(s) !== tf) return;   // another time frame was picked while this one loaded
+    if (levelTF() !== tf) return;
     const p = S.intra[s] && S.intra[s].last != null ? S.intra[s].last : cs[cs.length - 1].c;
     checkLevelAlerts(s, p);
-  } catch (e) { S.candles[s] = {tf, error: e.message}; }
+  } catch (e) { if (levelTF() !== tf) return; S.candles[s] = {tf, error: e.message}; }
   if (draw) drawLevelCard(s);
 }
 function checkLevelAlerts(sym, p) {
@@ -1136,6 +1143,7 @@ function levelGeom(s) {
   let lo = Math.min(...cs.map(c => c.l)), hi = Math.max(...cs.map(c => c.h)); const pad = (hi - lo) * 0.04; lo -= pad; hi += pad;
   return {cs, W, H, R, T, B, lo, hi, Y: v => T + (hi - v) * (H - T - B) / (hi - lo), P: y => hi - (y - T) * (hi - lo) / (H - T - B), step: (W - R) / (cs.length + 10)};   // + 10 empty candle slots of breathing room after the last candle
 }
+const levelColor = (p, last) => p > last ? '#ef4444' : '#22c55e';   // above price = red (resistance), below = green (support)
 function levelSVG(s) {
   const d = S.candles[s];
   if (!d || d.error || !d.cs || !d.cs.length) return `<div class="empty">${d && d.error ? 'no data: ' + esc(d.error) : 'loading…'}</div>`;
@@ -1146,14 +1154,14 @@ function levelSVG(s) {
     g += `<line x1="${x}" x2="${x}" y1="${Y(c.h)}" y2="${Y(c.l)}" stroke="${col}" stroke-width="1"/><rect x="${x - bw / 2}" y="${Y(Math.max(c.o, c.c))}" width="${bw}" height="${Math.max(1, Math.abs(Y(c.o) - Y(c.c)))}" fill="${col}"/>`;
   });
   for (const l of S.autoLevels[s] || []) {
-    if (l.p < G.lo || l.p > G.hi) continue; const y = Y(l.p), above = l.p > cs[cs.length - 1].c, col = above ? '#ef4444' : '#22c55e';
+    if (l.p < G.lo || l.p > G.hi) continue; const y = Y(l.p), above = l.p > cs[cs.length - 1].c, col = levelColor(l.p, cs[cs.length - 1].c);
     g += `<line x1="0" x2="${W - R}" y1="${y}" y2="${y}" stroke="${col}" stroke-width="${(0.8 + Math.min(l.n, 8) * 0.45).toFixed(2)}" opacity=".75"><title>${above ? 'Resistance' : 'Support'} ${fmtSym(s, l.p)} · weekly chart: ${reactions(l)}</title></line>`;
     g += `<text x="${W - R + 4}" y="${y + 3}" fill="${col}" font-size="10.5" font-weight="700" font-family="Consolas,monospace">${fmtSym(s, l.p)}</text>`;
   }
   (S.userLevels[s] || []).forEach((u, idx) => {
-    const y = Y(Math.min(Math.max(u.p, G.lo), G.hi));
-    g += `<line class="ul" data-i="${idx}" x1="0" x2="${W - R}" y1="${y}" y2="${y}" stroke="#38bdf8" stroke-width="1.6" stroke-dasharray="${u.alert ? '' : '6 4'}"><title>My level ${fmtSym(s, u.p)} · alert ${u.alert ? 'ON' : 'OFF'} · drag to move, click to toggle alert, right-click to delete</title></line>`;
-    g += `<text x="${W - R + 4}" y="${y + 3}" fill="#38bdf8" font-size="10.5" font-family="Consolas,monospace">${u.alert ? '🔔' : ''}${fmtSym(s, u.p)}</text>`;
+    const y = Y(Math.min(Math.max(u.p, G.lo), G.hi)), col = levelColor(u.p, cs[cs.length - 1].c);
+    g += `<line class="ul" data-i="${idx}" x1="0" x2="${W - R}" y1="${y}" y2="${y}" stroke="${col}" stroke-width="1.6" stroke-dasharray="${u.alert ? '' : '6 4'}"><title>My level ${fmtSym(s, u.p)} · alert ${u.alert ? 'ON' : 'OFF'} · drag to move, click to toggle alert, right-click to delete</title></line>`;
+    g += `<text x="${W - R + 4}" y="${y + 3}" fill="${col}" font-size="10.5" font-family="Consolas,monospace">${u.alert ? '🔔' : ''}${fmtSym(s, u.p)}</text>`;
   });
   const last = cs[cs.length - 1].c, yl = Y(last);
   g += `<line x1="0" x2="${W - R}" y1="${yl}" y2="${yl}" stroke="#e5e7eb" stroke-dasharray="1 3" opacity=".6"/><rect x="${W - R + 1}" y="${yl - 7}" width="${R - 2}" height="14" fill="#e5e7eb"/><text x="${W - R + 4}" y="${yl + 4}" fill="#0b0e13" font-size="10.5" font-weight="700" font-family="Consolas,monospace">${fmtSym(s, last)}</text>`;
@@ -1163,21 +1171,21 @@ function levelSVG(s) {
 }
 function drawLevelCard(s) {
   const el = document.querySelector(`.lcard[data-sym="${CSS.escape(s)}"]`); if (!el) return renderLevels();
-  const tf = tfOf(s);
+  const tf = levelTF();
   el.querySelectorAll('.tfs button').forEach(b => b.classList.toggle('on', b.dataset.tf === tf));
   el.querySelector('.chart').innerHTML = levelSVG(s); wireLevelChart(el.querySelector('svg'), s);
 }
 function renderLevels() {
   const syms = levelSyms();
-  ext('levels', '<span class="hint">click chart = add my level · drag = move · click my line = alert on/off · right-click = delete</span>');
+  ext('levels', '<span class="hint">time frame changes all charts · click chart = add my level (red above price, green below) · drag = move · click my line = alert on/off · right-click = delete</span>');
   body('levels').innerHTML = `<div class="lgrid">${syms.map(s => {
-    const tf = tfOf(s);
+    const tf = levelTF();
     return `<div class="lcard" data-sym="${esc(s)}"><div class="top"><span class="sym">${esc(labelOf(s))}</span><span class="d">${esc(nameOf(s))}</span>
       <span class="tfs" style="margin-left:auto">${TFS.map(t => `<button data-tf="${t}" class="${t === tf ? 'on' : ''}">${t === '1d' ? 'D' : t === '1w' ? 'W' : t}</button>`).join('')}</span></div><div class="chart">${levelSVG(s)}</div></div>`;
   }).join('')}</div>`;
   body('levels').querySelectorAll('.lcard').forEach(el => {
     const s = el.dataset.sym;
-    el.querySelectorAll('.tfs button').forEach(b => b.onclick = () => { S.levelsTF[s] = b.dataset.tf; store('levelsTF', S.levelsTF); el.querySelector('.chart').innerHTML = '<div class="empty">loading…</div>'; loadLevelSym(s); });
+    el.querySelectorAll('.tfs button').forEach(b => b.onclick = () => setLevelTF(b.dataset.tf, s));
     const svg = el.querySelector('svg'); if (svg) wireLevelChart(svg, s);
   });
 }
@@ -1190,7 +1198,7 @@ function wireLevelChart(svg, s) {
   svg.onmousedown = ev => { if (ev.button !== 0) return; const y = vy(ev); drag = {i: near(y), y0: y, moved: false}; ev.preventDefault(); };
   svg.onmousemove = ev => {
     if (!drag || drag.i < 0) return; const y = vy(ev); if (Math.abs(y - drag.y0) > 3) drag.moved = true;
-    if (drag.moved) { S.userLevels[s][drag.i].p = G.P(y); const ln = svg.querySelector(`line.ul[data-i="${drag.i}"]`); if (ln) { ln.setAttribute('y1', y); ln.setAttribute('y2', y); } }
+    if (drag.moved) { S.userLevels[s][drag.i].p = G.P(y); const ln = svg.querySelector(`line.ul[data-i="${drag.i}"]`); if (ln) { ln.setAttribute('y1', y); ln.setAttribute('y2', y); ln.setAttribute('stroke', levelColor(G.P(y), G.cs[G.cs.length - 1].c)); } }
   };
   svg.onmouseup = ev => {
     if (!drag) return; const d = drag; drag = null; const y = vy(ev);
