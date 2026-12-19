@@ -102,6 +102,8 @@ th.adth.on{color:#60a5fa}
 #sec-levels .ext button{font-size:10.5px;padding:1px 7px}#sec-levels .ext button.on{background:#1f2a3a;border-color:#35507a}
 .ladd{display:inline-flex;gap:3px}.ladd input{background:var(--panel2);border:1px solid var(--line);border-radius:4px;color:#fff;font:inherit;font-size:12px;padding:2px 7px;text-transform:uppercase}.ladd input::placeholder{text-transform:none;color:var(--dim)}
 .lcard .wt{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lcard .tfs{flex:none}.lcard .lrm{flex:none;font-size:12px;line-height:1;padding:2px 6px}.lcard .lrm:first-of-type{margin-left:0}.lcard .d+.lrm,.lcard .wt+.lrm{margin-left:auto}
+.lcard .ltk{background:none;border:0;border-bottom:1px dashed #4b5a70;border-radius:0;padding:0;color:inherit;font-size:inherit;line-height:inherit;cursor:pointer;flex:none}.lcard .ltk:hover{color:#7db4ff;border-color:#7db4ff;background:none}
+.lcard .ltke{width:78px;flex:none;background:#0d1117;border:1px solid #35507a;border-radius:3px;color:#fff;font:700 12px var(--mono);padding:1px 5px;text-transform:uppercase}
 .lcard .tfs button{font-size:10.5px;padding:1px 6px}.lgrid.tight .tfs button{padding:1px 3.5px}.lgrid.tight .top{gap:4px}
 .lcard .tfs button.on{background:#1f2a3a;border-color:#35507a}
 .lcard svg{display:block;width:100%;height:auto;cursor:crosshair;user-select:none}
@@ -586,7 +588,7 @@ const S = {
   pref: load('defSource', '') || load('source', 'yahoo'), source: load('defSource', '') || load('source', 'yahoo'),   // the chosen default, else the last one picked, else Yahoo
   daily: {}, dailyT: null,
   intra: {}, alertState: {}, alerts: [],
-  candles: {}, levelsTF: load('levelsTFAll', '1h'), levelsGrid: load('levelsGrid', 2), single: false, levelOne: load('levelOne', 'QQQ'), myTickers: load('myTickers', []), hidTickers: load('hidTickers', []), lay: null, userLevels: load('userLevels', {}), levelState: {}, watch: {},   // watch: latest price of symbols checked by watchLevels
+  candles: {}, levelsTF: load('levelsTFAll', '1h'), levelsGrid: load('levelsGrid', 2), single: false, levelOne: load('levelOne', 'QQQ'), myTickers: load('myTickers', []), hidTickers: load('hidTickers', []), swapTickers: load('swapTickers', {}), tickEdit: null, lay: null, userLevels: load('userLevels', {}), levelState: {}, watch: {},   // watch: latest price of symbols checked by watchLevels
 };
 
 /* =====================================================================
@@ -1247,21 +1249,24 @@ async function setLevelTF(tf, first) {
 // The user's own tickers (typed in the Add box) come last.
 // Any chart can be removed with its × (hidTickers = removed built-in ones); typing the ticker again or the "removed" button brings it back.
 const builtIn = () => [...CONFIG.LEVELS_ETFS, ...RANKED.slice(0, CONFIG.LEVELS_TOP_N)];
-const levelSyms = () => { const l = [...new Set([...builtIn().filter(s => !S.hidTickers.includes(s)), ...S.myTickers])]; return l.length ? l : builtIn(); };
+// swapTickers = {built-in ticker: what the user put in its place} (click a chart's ticker to change it). A swap whose built-in ticker left the top 12 moves to the end.
+const ownSyms = () => [...Object.keys(S.swapTickers).filter(k => !builtIn().includes(k)).map(k => S.swapTickers[k]), ...S.myTickers];
+const levelSyms = () => { const l = [...new Set([...builtIn().filter(s => !S.hidTickers.includes(s)).map(s => S.swapTickers[s] || s), ...ownSyms()])]; return l.length ? l : builtIn(); };
 const removedSyms = () => builtIn().filter(s => !levelSyms().includes(s));
-const isMine = s => S.myTickers.includes(s) && !CONFIG.LEVELS_ETFS.includes(s) && !RANKED.slice(0, CONFIG.LEVELS_TOP_N).includes(s);
+const isMine = s => (S.myTickers.includes(s) || Object.values(S.swapTickers).includes(s)) && !CONFIG.LEVELS_ETFS.includes(s) && !RANKED.slice(0, CONFIG.LEVELS_TOP_N).includes(s);
 const ySym = s => s.replace('.', '-');   // share classes: BRK.B is BRK-B at Yahoo
 const candlePath = (s, tf) => `/hourly/${enc(S.source === 'yahoo' ? ySym(s) : s)}?bars=${CONFIG.LEVELS_BARS}&tf=${tf}`;
 const fetchCandles = async (s, tf) => S.source === 'mock' ? mockCandles(s) : tf === '1w' ? await weeklyCandles(s) : (await fetchJSON(api(candlePath(s, tf)))).candles;
 let addBusy = false;
+const cleanTicker = raw => { const s = String(raw || '').trim().toUpperCase().replace(/^\$/, '').replace(/[-\/]/g, '.'); return s === 'VIX' ? '$VIX' : s; };
+const BAD_TICKER = 'Type a US stock or ETF ticker, like COST or XLE. Futures, crypto and foreign tickers do not work here.';
 async function addTicker(raw) {
-  let s = String(raw || '').trim().toUpperCase().replace(/^\$/, '').replace(/[-\/]/g, '.'); if (!s || addBusy) return;
-  if (s === 'VIX') s = '$VIX';
+  const s = cleanTicker(raw); if (!s || addBusy) return;
   const show = () => { if (S.single) setLevelOne(s); else { renderLevels(); const el = document.querySelector(`.lcard[data-sym="${CSS.escape(s)}"]`); if (el) el.scrollIntoView({block: 'center'}); } };
   const clear = () => { const i = $('#addTick'); if (i) i.value = ''; };
   if (levelSyms().includes(s)) { clear(); show(); return; }
   if (removedSyms().includes(s)) { restoreTickers([s]); clear(); show(); return; }
-  if (!/^[A-Z]{1,5}(\.[A-Z])?$/.test(s)) { toast('Type a US stock or ETF ticker, like COST or XLE. Futures, crypto and foreign tickers do not work here.', 'err', 7000); return; }
+  if (!/^[A-Z]{1,5}(\.[A-Z])?$/.test(s)) { toast(BAD_TICKER, 'err', 7000); return; }
   if (S.myTickers.length >= CONFIG.LEVELS_MY_MAX) { toast(`You can add up to ${CONFIG.LEVELS_MY_MAX} tickers. Remove one first.`, 'err', 7000); return; }
   addBusy = true; const box = $('#addTick'); if (box) box.disabled = true;
   try {
@@ -1273,13 +1278,38 @@ async function addTicker(raw) {
   } catch (e) { toast(`No chart found for ${s}. Check the ticker and try again.`, 'err', 7000); }
   finally { addBusy = false; const i = $('#addTick'); if (i) i.disabled = false; }
 }
+// Click the ticker on a chart, type another one, press Enter: the new chart takes the same place.
+async function swapTicker(from, raw) {
+  const s = cleanTicker(raw); if (addBusy) return;
+  const done = () => { S.tickEdit = null; renderLevels(); };
+  if (!s || s === from) { done(); return; }
+  if (levelSyms().includes(s)) { done(); toast(`${labelOf(s)} is already on Levels.`, 'err', 5000); return; }
+  if (!builtIn().includes(s) && !/^[A-Z]{1,5}(\.[A-Z])?$/.test(s)) { toast(BAD_TICKER, 'err', 7000); return; }
+  addBusy = true;
+  try {
+    const tf = levelTF(), cs = await fetchCandles(s, tf);
+    if (!cs || !cs.length) throw new Error('no candles');
+    const slot = Object.keys(S.swapTickers).find(k => S.swapTickers[k] === from) || (builtIn().includes(from) && !S.hidTickers.includes(from) ? from : null), w = {...S.swapTickers};
+    if (slot) { if (slot === s) delete w[slot]; else w[slot] = s; S.swapTickers = w; store('swapTickers', w); S.myTickers = S.myTickers.filter(x => x !== from); }
+    else S.myTickers = S.myTickers.map(x => x === from ? s : x);
+    store('myTickers', S.myTickers);
+    delete S.candles[from]; if (levelTF() === tf) S.candles[s] = {tf, cs};
+    S.tickEdit = null; if (S.single) { S.levelOne = s; store('levelOne', s); }
+  } catch (e) { toast(`No chart found for ${s}. Check the ticker and try again.`, 'err', 7000); }
+  finally { addBusy = false; renderLevels(); if (S.candles[levelSyms()[0]] === undefined || (S.candles[s] || {}).tf !== levelTF()) loadLevels(); }
+}
 function removeTicker(s) {
   if (levelSyms().length < 2) { toast('Keep at least one chart. Add another ticker first.', 'err', 6000); return; }
+  const slot = Object.keys(S.swapTickers).find(k => S.swapTickers[k] === s);
+  if (slot) { delete S.swapTickers[slot]; store('swapTickers', S.swapTickers); if (builtIn().includes(slot)) { S.hidTickers = [...new Set([...S.hidTickers, slot])]; store('hidTickers', S.hidTickers); } }
   S.myTickers = S.myTickers.filter(x => x !== s); store('myTickers', S.myTickers);
   if (builtIn().includes(s)) { S.hidTickers = [...new Set([...S.hidTickers, s])]; store('hidTickers', S.hidTickers); }
   delete S.candles[s]; renderLevels();
 }
-function restoreTickers(l) { S.hidTickers = S.hidTickers.filter(x => !l.includes(x)); store('hidTickers', S.hidTickers); renderLevels(); l.forEach(s => loadLevelSym(s)); }
+function restoreTickers(l) {
+  for (const k of l) if (S.swapTickers[k]) { S.myTickers = [...new Set([...S.myTickers, S.swapTickers[k]])]; delete S.swapTickers[k]; }   // the replacement keeps its chart, at the end
+  store('swapTickers', S.swapTickers); store('myTickers', S.myTickers);
+  S.hidTickers = S.hidTickers.filter(x => !l.includes(x)); store('hidTickers', S.hidTickers); renderLevels(); l.forEach(s => loadLevelSym(s)); }
 // The proxy reads the published index weights once a day; asking it every hour picks up the new order soon after.
 async function checkWeights() {
   let ok = false;
@@ -1446,15 +1476,25 @@ function renderLevels() {
   $('#sec-levels .ext').querySelectorAll('.lgridpick button').forEach(b => b.onclick = () => setLevelGrid(b.dataset.g === 'fit' ? 'fit' : +b.dataset.g));
   $('#sec-levels .ext').querySelectorAll('.tfs button').forEach(b => b.onclick = () => setLevelTF(b.dataset.tf, syms[0]));
   S.lay = levelLayout();
+  const editing = S.tickEdit; S.tickEdit = null;   // redrawing removes the box: that must not count as leaving it
   const gone = Object.keys(S.userLevels).filter(s => !all.includes(s) && S.userLevels[s].length);
   body('levels').innerHTML = `<div class="lgrid${S.lay.cols > 3 ? ' tight' : ''}" style="grid-template-columns:repeat(${S.lay.cols},minmax(0,1fr))">${syms.map(s => {
     const r = RANKED.indexOf(s), wt = r < 0 ? '' : `<span class="wt" title="Nasdaq-100 index weight, checked once a day${ESTIMATED.has(s) ? '. Estimate: joins the index on Dec 21, no published weight yet' : weightDate ? '. As of ' + weightDate : ''}">#${r + 1} · ${fmt(WEIGHT[s], 2)}%${ESTIMATED.has(s) ? ' est.' : ''}</span>`;
-    return `<div class="lcard" data-sym="${esc(s)}"><div class="top"><span class="sym">${esc(labelOf(s))}</span><span class="d">${esc(nameOf(s))}</span>${wt}${fit ? '' : tfs}<button class="lrm" title="Remove ${esc(labelOf(s))} from Levels" aria-label="Remove ${esc(labelOf(s))}">×</button></div><div class="chart">${levelSVG(s)}</div></div>`;
+    return `<div class="lcard" data-sym="${esc(s)}"><div class="top"><button class="sym ltk" title="Click to change this chart to another ticker">${esc(labelOf(s))}</button><span class="d">${esc(nameOf(s))}</span>${wt}${fit ? '' : tfs}<button class="lrm" title="Remove ${esc(labelOf(s))} from Levels" aria-label="Remove ${esc(labelOf(s))}">×</button></div><div class="chart">${levelSVG(s)}</div></div>`;
   }).join('')}</div>${gone.length ? `<div class="hint" style="margin-top:8px">Your levels on charts not shown (alerts still work): ${gone.map(s => S.userLevels[s].map((u, i) => `<span class="lgone">${esc(labelOf(s))} ${fmtSym(s, u.p)}${u.alert ? ' 🔔' : ''} <button data-s="${esc(s)}" data-i="${i}" title="Delete this level">×</button></span>`).join('')).join('')}</div>` : ''}`;
   body('levels').querySelectorAll('.lgone button').forEach(b => b.onclick = () => { S.userLevels[b.dataset.s].splice(+b.dataset.i, 1); store('userLevels', S.userLevels); renderLevels(); });
   body('levels').querySelectorAll('.lcard').forEach(el => {
     const s = el.dataset.sym;
     el.querySelectorAll('.tfs button').forEach(b => b.onclick = () => setLevelTF(b.dataset.tf, s));
+    const tk = el.querySelector('.ltk'), edit = val => {
+      S.tickEdit = {s, val};
+      const f = document.createElement('input'); f.className = 'ltke'; f.maxLength = 8; f.spellcheck = false; f.autocomplete = 'off'; f.placeholder = labelOf(s); f.value = val; f.title = 'Type a ticker and press Enter. Esc = cancel'; f.setAttribute('aria-label', 'Change ' + labelOf(s) + ' to another ticker'); f.disabled = addBusy;
+      f.oninput = () => { if (S.tickEdit) S.tickEdit.val = f.value; };
+      f.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); swapTicker(s, f.value); } else if (ev.key === 'Escape') { S.tickEdit = null; renderLevels(); } };
+      f.onblur = () => { if (S.tickEdit && S.tickEdit.s === s && !addBusy && document.hasFocus()) { S.tickEdit = null; renderLevels(); } };
+      tk.replaceWith(f); f.focus();
+    };
+    tk.onclick = () => edit(''); if (editing && editing.s === s) edit(editing.val);
     const rm = el.querySelector('.lrm'); if (rm) rm.onclick = () => removeTicker(s);
     const svg = el.querySelector('svg'); if (svg) wireLevelChart(svg, s);
   });
@@ -1502,10 +1542,10 @@ function newestFirst(items) {
 /* Economy table from the morning brief (shown in the Economy section) */
 function econFromBrief(E) {
   let h = '';
-  if (E.items) h += bmore(`ECONOMY · ${E.asof || ''}`, `<ol class="takeaways">${(E.takeaways || []).map(t => `<li>${esc(t)}</li>`).join('')}</ol>
+  if (E.items) h += bmore(`ECONOMY · ${E.asof || ''}`, `
     <table><thead><tr><th>RELEASE</th><th class="l">PERIOD</th><th class="l">RELEASED</th><th>ACTUAL</th><th>EXPECTED</th><th>PRIOR</th><th class="l">RESULT</th></tr></thead><tbody>
     ${newestFirst(E.items).map(i => `<tr><td>${esc(i.name)}</td><td class="l">${esc(i.period)}</td><td class="l">${esc(i.date)}</td><td class="num">${esc(i.actual)}</td><td class="num">${esc(i.expected)}</td><td class="num d">${esc(i.prior)}</td><td class="l">${bchip(i.res, i.res === 'inline' ? 'in line' : i.res)}</td></tr>`).join('')}</tbody></table>
-    ${(E.upcoming || []).map(u => `<div class="mb-ev"><span class="t">${esc(u[0])}</span>${esc(u[1])}</div>`).join('')}<div class="mb-src">${blinks(E.sources)}</div>`, true);
+    `, true);
   return h;
 }
 function renderEcon() {
@@ -1518,7 +1558,7 @@ function renderEcon() {
   }
   const E = ECON_EMBEDDED; $('#sec-econ h2').textContent = 'ECONOMY: INFLATION, JOBS, CONSUMER · AS OF ' + (E.asof || '—');
   if (!E.items.length) { body('econ').innerHTML = '<div class="empty">No snapshot yet. Ask Claude: "Refresh the ECON_EMBEDDED and EARNINGS data in ndx-breadth-dashboard.html".</div>'; return; }
-  body('econ').innerHTML = `<ol class="takeaways">${E.takeaways.map(t => `<li>${esc(t)}</li>`).join('')}</ol>
+  body('econ').innerHTML = `
     <table><thead><tr><th>RELEASE</th><th class="l">PERIOD</th><th>ACTUAL</th><th>FORECAST</th><th>PREVIOUS</th><th>RESULT</th></tr></thead><tbody>
     ${E.items.map(it => `<tr title="${esc(it.name)} for ${esc(it.period)}: actual ${esc(it.actual)} vs forecast ${esc(it.forecast)} (previous ${esc(it.previous)}). ${it.kind === 'infl' ? 'Inflation gauge: above forecast = HOT.' : it.kind === 'lower' ? 'Lower is better: below forecast = BEAT.' : 'Growth gauge: above forecast = BEAT.'}"><td>${esc(it.name)}</td><td class="l">${esc(it.period)}</td><td class="num">${esc(it.actual)}</td><td class="num">${esc(it.forecast)}</td><td class="num d">${esc(it.previous)}</td><td>${econTag(it)}</td></tr>`).join('')}</tbody></table>
     <h3 style="font-size:11px;letter-spacing:.06em;color:var(--dim);margin:12px 0 4px">COMING UP</h3>
@@ -1576,7 +1616,7 @@ async function earnMoves(list) {
       } catch (e) { /* no price: the table shows a dash */ }
     });
   } finally { moveBusy = false; }
-  if (got && isOn('earnings')) renderEarnings();
+  if (got) renderBrief();   // the Earnings section and the brief's Earnings card
 }
 function earnResult(x) {   // both numbers against their estimates; within 0.5% counts as in line
   const n = v => { const m = /-?\d[\d.,]*/.exec(v || ''); return m ? parseFloat(m[0].replace(/,/g, '')) * (/T$/.test(v) ? 1e3 : /M$/.test(v) ? 1e-3 : 1) : NaN; };
@@ -1767,6 +1807,19 @@ function newsTopic(n, have) {
 }
 // A story inside its card: the headline; a click opens the text and its source links.
 const storyRow = n => `<details class="mb-st"><summary title="Click for the story">${esc(n.head)} <span class="mb-why">${esc(String(n.day || '').replace(/^\w{3} /, ''))}</span></summary><div>${esc(n.text)}</div><div class="mb-src">${blinks(n.src)}</div></details>`;
+// The Earnings card lists companies (user choice): beat or miss on EPS and revenue, and how the stock reacted. Last two report days; same numbers as the Earnings section.
+function earnBullets(B) {
+  const max = Date.parse(B.date) - 6 * 864e5, all = earnList(B.earnings).filter(x => Date.parse(x[0]) >= max && x[0] <= B.date), days = [...new Set(all.map(x => x[0]))].slice(0, 2), list = all.filter(x => days.includes(x[0])).slice(0, 8);
+  if (!list.length) return '';
+  earnMoves(list);
+  const word = (n, r) => r ? `${n} <span class="${r === 'beat' ? 'g' : r === 'miss' ? 'r' : ''}">${r}</span>` : '', one = (x, a) => earnResult(a === 6 ? ['', '', '', '', '', '', x[6], x[7]] : ['', '', '', '', x[4], x[5], '', '']);
+  const react = x => {
+    if (fin(x[8])) return `stock <span class="${x[8] > 0 ? 'g' : 'r'}">${x[8] > 0 ? '+' : ''}${x[8].toFixed(1)}%</span>`;
+    const m = String((x[9] && x[9].move) || ''), v = /([+-]\d+(?:\.\d+)?)%/.exec(m), w = /after.hours/i.test(m) ? ' after hours' : /pre-?market/i.test(m) ? ' premarket' : ''; return v ? `stock <span class="${v[1][0] === '+' ? 'g' : 'r'}">${v[1]}%</span>${w}` : 'stock reaction to come';
+  };
+  const next = (((B.earnings || {}).calendar || {}).days || []).filter(d => { const m = /([A-Z][a-z]{2}) (\d{1,2})$/.exec(String(d.day || '').trim()), y = +B.date.slice(0, 4); if (!m) return false; let x = Date.parse(`${m[1]} ${m[2]}, ${y} UTC`); if (x < Date.parse(B.date) - 180 * 864e5) x = Date.parse(`${m[1]} ${m[2]}, ${y + 1} UTC`); return x >= Date.parse(etDate()); }).flatMap(d => (d.items || []).map(i => [...i, d.day])).slice(0, 4);
+  return `<ul class="mb-pts">${list.map(x => `<li title="${esc(x[3])}: EPS ${esc(x[6] || '—')} vs ${esc(x[7] || '—')}, revenue ${esc(x[4] || '—')} vs ${esc(x[5] || '—')}"><b>${esc(x[2])}:</b> ${[word('EPS', one(x, 6)), word('revenue', one(x, 4)), react(x)].filter(Boolean).join(' · ')}</li>`).join('')}${next.length ? `<li><b>Up next:</b> ${next.map(i => `${esc(i[0])} ${esc(i[5].slice(0, 3))}${i[2] === 'BMO' ? ' before open' : i[2] === 'AMC' ? ' after close' : ''}`).join(', ')}</li>` : ''}</ul>`;
+}
 function renderBrief() {
   const B = S.brief;
   if (!B) { body('brief').innerHTML = `<div class="empty">${esc(S.briefErr || 'Loading the morning brief…')}</div>`; return; }
@@ -1780,14 +1833,14 @@ function renderBrief() {
   let items = (B.items || []).slice(); const hz = items.findIndex(it => it.tag === 'HORMUZ'), gp = items.find(it => it.tag === 'GEOPOLITICS');
   if (hz >= 0 && gp) { gp.bullets = [['Hormuz', items[hz].text || ''], ...(gp.bullets || []).filter(b => !(Array.isArray(b) && /hormuz/i.test(b[0])))]; items.splice(hz, 1); }
   items = joinFedRates(items);
-  // The brief's short summary is the OVERVIEW card (user choice), in place of the longer overview bullets the brief also writes
-  if (B.outlook && B.outlook.text) items = [{tag: 'OVERVIEW', rating: B.outlook.rating, why: '', text: B.outlook.text}, ...items.filter(it => it.tag !== 'OVERVIEW')];
+  // Card 2 is a quick prep for the day (user choice): the brief's outlook text, in place of the longer overview bullets it also writes
+  if (B.outlook && B.outlook.text) items = [{tag: 'OVERVIEW', title: new Date(B.date + 'T12:00:00Z').getUTCDay() % 6 ? 'WHAT TO WATCH TODAY' : 'WHAT TO WATCH MONDAY', rating: B.outlook.rating, why: '', text: B.outlook.text}, ...items.filter(it => it.tag !== 'OVERVIEW')];
   // Top stories sit inside the card they fit (user choice: no separate Top News section)
   const have = new Set(items.map(it => CARD_TOPIC(it.tag)).filter(Boolean)), stories = items.map(() => []);
   for (const n of B.news || []) { const k = newsTopic(n, have), i = items.findIndex(it => CARD_TOPIC(it.tag) === k); if (items.length) stories[i < 0 ? 0 : i].push(n); }
   const calCols = todayEvents().length ? 2 : 1;   // today's calendar is 2 wide when there are events to list
   h += weekCals(B);
-  h += `<div class="mb-grid">${todayCalCard(B)}${items.map((it, i) => `<div class="mb-card${lastWide(i, items.length, calCols)}"><div class="hd"><span class="mb-tag">${i + 2}. ${esc(it.tag)}</span>${bchip(it.rating)}<span class="mb-why">${esc(it.why)}</span></div>${it.text ? `<div>${esc(it.text)}</div>` : ''}${(it.bullets || []).length ? `<ul class="mb-pts">${it.bullets.map(b => Array.isArray(b) ? `<li><b>${esc(b[0])}:</b> ${esc(b[1])}</li>` : `<li>${esc(b)}</li>`).join('')}</ul>` : ''}${stories[i].length ? `<div class="mb-sts">${stories[i].map(storyRow).join('')}</div>` : ''}</div>`).join('')}</div>`;
+  h += `<div class="mb-grid">${todayCalCard(B)}${items.map((it, i) => { const eb = CARD_TOPIC(it.tag) === 'EARNINGS' ? earnBullets(B) : ''; return `<div class="mb-card${lastWide(i, items.length, calCols)}"><div class="hd"><span class="mb-tag">${i + 2}. ${esc(it.title || it.tag)}</span>${bchip(it.rating)}<span class="mb-why">${esc(it.why)}</span></div>${eb || (it.text ? `<div>${esc(it.text)}</div>` : '')}${!eb && (it.bullets || []).length ? `<ul class="mb-pts">${it.bullets.map(b => Array.isArray(b) ? `<li><b>${esc(b[0])}:</b> ${esc(b[1])}</li>` : `<li>${esc(b)}</li>`).join('')}</ul>` : ''}${stories[i].length ? `<div class="mb-sts">${stories[i].map(storyRow).join('')}</div>` : ''}</div>`; }).join('')}</div>`;
   if (isOn('econ')) renderEcon();   // the economy table lives in the Economy section
   if (isOn('earnings')) renderEarnings();   // the earnings recap lives in the Earnings section
   if (B.sources && B.sources.length) h += bmore('SOURCES', `<div class="mb-src" style="display:flex;flex-direction:column;gap:2px">${blinks(B.sources).replace(/<\/a>/g, '</a><br>')}</div>`);
