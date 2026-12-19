@@ -7,7 +7,7 @@
 
 **Why the warning?** The app isn't code-signed, which is a paid certificate, so Windows doesn't recognize the publisher. All of the source code is in this repository, and GitHub builds the installer from it.
 
-**Updating from an older version?** Close the app first, then run the new installer. You don't need to uninstall.
+**Updating from 1.2.0 or older?** Close the app first, then run this installer once. You don't need to uninstall. From version 1.3.0 on, the app keeps itself up to date.
 
 ## Good to know
 

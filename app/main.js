@@ -1,21 +1,23 @@
 // NQ Dashboard desktop app (shared version).
 // Starts the Yahoo, Alpaca, Webull and Schwab proxies in the background with the Python inside the app,
-// opens the dashboard in its own window, keeps the dashboard pages up to date from GitHub,
+// opens the dashboard in its own window, keeps itself and the dashboard pages up to date from GitHub,
 // and stops the proxies it started on exit.
 //
 // Two ways to run it:
 //  - Installed (from the GitHub Release): everything it needs is in the install folder.
 //  - From source (npm start in app/): uses the files in the folder above and your own Python 3.10+.
-const { app, BrowserWindow, shell, dialog, ipcMain } = require('electron');
-const { spawn, spawnSync, execFile } = require('child_process');
+const { app, BrowserWindow, shell, dialog, ipcMain, powerMonitor } = require('electron');
+const { spawn, spawnSync } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
 const https = require('https');
+const crypto = require('crypto');
 
 const REPO = 'dinglebarrybonds/nq-dashboard-share';
-const RAW = process.env.NQ_UPDATE_URL || `https://raw.githubusercontent.com/${REPO}/main`;   // NQ_UPDATE_URL: for testing only
-const RELEASES = `https://github.com/${REPO}/releases/latest`;
+const testUrl = v => (/^http:\/\/127\.0\.0\.1:\d+(\/|$)/.test(v || '') ? v : '');   // for testing only: this computer, nothing else
+const RAW = testUrl(process.env.NQ_UPDATE_URL) || `https://raw.githubusercontent.com/${REPO}/main`;
+const TEST_FEED = testUrl(process.env.NQ_UPDATE_FEED);
 const PACKED = app.isPackaged;
 const UPDATES_ON = PACKED || process.env.NQ_UPDATE_TEST === '1';
 
@@ -34,7 +36,9 @@ const PROXIES = [
 
 let win = null;
 let quitting = false;
-let pendingUpdate = null;
+let appReady = '';        // version of a downloaded app update, installed when the app closes
+let barHidden = false;    // the user clicked Later
+let pagesWaiting = null;  // new pages are saved; the open window still shows the old ones
 const started = new Map();   // proxy name -> child process this app started
 
 app.setAppUserModelId('NQDashboard.Share');
@@ -137,12 +141,20 @@ async function startProxies() {
 
 function stopProxies() {
   for (const [, child] of started) {
-    try { execFile('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true }); } catch (e) { /* already gone */ }
+    // wait for each one to end, so an update can replace the files it was using
+    try { spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true, timeout: 5000 }); } catch (e) { /* already gone */ }
   }
   started.clear();
 }
 
-/* ---------------- updates (dashboard pages only) ---------------- */
+/* ---------------- automatic updates ----------------
+   Pages (most updates): downloaded and checked, then shown the next time the app opens. If it is already
+   open, the window reloads once nobody is using the computer and the stock market is closed.
+   App (rare, needs an installer): downloaded in the background by electron-updater, which checks the
+   file against the release's SHA-512, and installed quietly when the app closes. */
+function ulog(msg) {
+  try { fs.mkdirSync(LOG_DIR(), { recursive: true }); fs.appendFileSync(path.join(LOG_DIR(), 'update.log'), `${new Date().toLocaleString()} ${msg}\n`); } catch (e) { /* ignore */ }
+}
 function get(url, ms = 20000) {
   return new Promise((resolve, reject) => {
     const req = (url.startsWith('http:') ? http : https).get(url, { headers: { 'User-Agent': 'NQ-Dashboard-app', 'Cache-Control': 'no-cache' }, timeout: ms }, res => {
@@ -157,69 +169,90 @@ function get(url, ms = 20000) {
   });
 }
 
-async function checkForUpdate() {
-  if (!UPDATES_ON) return;
-  let remote;
-  try { remote = JSON.parse((await get(`${RAW}/version.json?t=${Date.now()}`)).toString('utf8')); } catch (e) { return; }   // offline or repo not reachable
-  const local = readVersion(contentDir()) || {};
-  if (!remote || cmpVer(remote.version, local.version) <= 0) return;
-  const needsNewApp = remote.min_app && cmpVer(remote.min_app, app.getVersion()) > 0;
-  pendingUpdate = { ...remote, needsNewApp };
-  showBanner();
+let pagesBusy = false;
+async function updatePages() {
+  if (!UPDATES_ON || pagesBusy) return;
+  pagesBusy = true;
+  const tmp = path.join(app.getPath('userData'), 'content-new');
+  try {
+    const u = JSON.parse((await get(`${RAW}/version.json?t=${Date.now()}`)).toString('utf8'));
+    const local = readVersion(contentDir()) || {};
+    if (cmpVer(u.version, local.version) <= 0) return;
+    if (u.min_app && cmpVer(u.min_app, app.getVersion()) > 0) return;   // these pages come with the next app update
+    const files = Array.isArray(u.files) ? u.files : [];
+    if (!files.includes('ndx-breadth-dashboard.html')) throw new Error('update has no dashboard page');
+    fs.rmSync(tmp, { recursive: true, force: true });
+    fs.mkdirSync(tmp, { recursive: true });
+    const h = crypto.createHash('sha256');
+    for (const f of files) {
+      if (!/^[\w.-]+$/.test(f)) throw new Error('bad file name ' + f);   // plain file names only, no folders
+      const buf = await get(`${RAW}/${encodeURIComponent(f)}?v=${encodeURIComponent(u.version)}`);
+      h.update(f); h.update(buf);
+      fs.writeFileSync(path.join(tmp, f), buf);
+    }
+    // GitHub can serve a mix of old and new files for a few minutes after a change: wait for the full set
+    if (h.digest('hex') !== u.hash) throw new Error(`files for ${u.version} are not complete yet`);
+    fs.writeFileSync(path.join(tmp, 'version.json'), JSON.stringify(u, null, 2));
+    const dest = USER_CONTENT();
+    fs.rmSync(dest, { recursive: true, force: true });
+    fs.renameSync(tmp, dest);
+    pagesWaiting = u;
+    ulog(`pages ${u.version} saved`);
+  } catch (e) { ulog(`pages: ${e.message}`); }   // offline or not ready: tried again later
+  finally { pagesBusy = false; }
 }
 
+function marketHours(d = new Date()) {   // weekdays 9:00 AM to 4:15 PM New York time
+  const p = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(d);
+  const g = k => p.find(x => x.type === k).value, min = +g('hour') * 60 + +g('minute');
+  return !['Sat', 'Sun'].includes(g('weekday')) && min >= 540 && min < 975;
+}
+async function showDashboard() {
+  const u = pagesWaiting;
+  pagesWaiting = null;
+  if (!win) return;
+  await win.loadFile(path.join(contentDir(), 'ndx-breadth-dashboard.html'));
+  if (u && win) win.webContents.executeJavaScript(`toast(${JSON.stringify('Dashboard updated. ' + (u.notes || ''))}, 'up', 12000)`).catch(() => {});
+}
+function reloadWhenQuiet() {
+  if (pagesWaiting && win && !marketHours() && powerMonitor.getSystemIdleTime() >= (TEST_FEED ? 0 : 120)) showDashboard().catch(() => {});
+}
+
+let updater = null;
+function setUpUpdater() {
+  if (!PACKED) return;
+  try {
+    updater = require('electron-updater').autoUpdater;
+    updater.logger = null;
+    updater.autoDownload = true;
+    updater.autoInstallOnAppQuit = true;
+    if (TEST_FEED) updater.setFeedURL({ provider: 'generic', url: TEST_FEED });
+    updater.on('update-downloaded', i => { appReady = i.version; ulog(`app ${i.version} downloaded, installs on close`); showBanner(); });
+    updater.on('error', e => ulog(`app: ${String((e && e.message) || e).split('\n')[0].slice(0, 200)}`));
+  } catch (e) { updater = null; ulog(`app updater: ${e.message}`); }
+}
+function checkApp() { if (updater && !appReady) updater.checkForUpdates().catch(() => {}); }   // errors are logged above
+
 function showBanner() {
-  if (!win || win.isDestroyed() || !pendingUpdate) return;
-  const u = pendingUpdate;
-  const msg = u.needsNewApp
-    ? `A new version of the NQ Dashboard app is out (${u.version}). ${u.notes || ''}`
-    : `Update available (${u.version}): ${u.notes || 'dashboard improvements.'}`;
-  const btn = u.needsNewApp ? 'Download' : 'Update now';
+  if (!win || win.isDestroyed() || !appReady || barHidden) return;
+  const msg = `NQ Dashboard ${appReady} is ready. It installs by itself when you close the app.`;
   const js = `(() => {
     if (document.getElementById('nqUpd')) return;
     const d = document.createElement('div'); d.id = 'nqUpd';
-    d.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#13233a;border:1px solid #3b82f6;color:#e5e7eb;padding:10px 14px;border-radius:8px;font:13px Segoe UI,sans-serif;display:flex;gap:12px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.5);max-width:80vw';
+    d.style.cssText = 'position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:99999;background:#13233a;border:1px solid #3b82f6;color:#e5e7eb;padding:10px 14px;border-radius:8px;font:13px Segoe UI,sans-serif;display:flex;gap:12px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.5);max-width:80vw';
     const t = document.createElement('span'); t.textContent = ${JSON.stringify(msg)}; d.appendChild(t);
     const mk = (label, primary, fn) => { const b = document.createElement('button'); b.textContent = label;
       b.style.cssText = 'border:0;border-radius:5px;padding:5px 12px;cursor:pointer;font:600 12px Segoe UI,sans-serif;' + (primary ? 'background:#3b82f6;color:#fff' : 'background:#273244;color:#cbd5e1');
       b.onclick = fn; d.appendChild(b); return b; };
-    const now = mk(${JSON.stringify(btn)}, true, () => { now.textContent = 'Updating…'; now.disabled = true; window.nqUpdate.now(); });
+    const now = mk('Restart now', true, () => { now.textContent = 'Restarting…'; now.disabled = true; window.nqUpdate.now(); });
     mk('Later', false, () => { d.remove(); window.nqUpdate.later(); });
     document.body.appendChild(d);
   })()`;
   win.webContents.executeJavaScript(js).catch(() => {});
 }
 
-async function applyUpdate() {
-  const u = pendingUpdate;
-  if (!u) return;
-  if (u.needsNewApp) { shell.openExternal(RELEASES); return; }
-  const tmp = path.join(app.getPath('userData'), 'content-new');
-  try {
-    fs.rmSync(tmp, { recursive: true, force: true });
-    fs.mkdirSync(tmp, { recursive: true });
-    const files = Array.isArray(u.files) ? u.files : [];
-    if (!files.includes('ndx-breadth-dashboard.html')) throw new Error('update has no dashboard page');
-    for (const f of files) {
-      if (!/^[\w.-]+$/.test(f)) throw new Error('bad file name ' + f);   // plain file names only, no folders
-      const buf = await get(`${RAW}/${encodeURIComponent(f)}?v=${encodeURIComponent(u.version)}`);
-      if (!buf.length) throw new Error('empty file ' + f);
-      fs.writeFileSync(path.join(tmp, f), buf);
-    }
-    fs.writeFileSync(path.join(tmp, 'version.json'), JSON.stringify(u, null, 2));
-    const dest = USER_CONTENT();
-    fs.rmSync(dest, { recursive: true, force: true });
-    fs.renameSync(tmp, dest);
-    pendingUpdate = null;
-    if (win) await win.loadFile(path.join(contentDir(), 'ndx-breadth-dashboard.html'));
-  } catch (e) {
-    dialog.showErrorBox('NQ Dashboard', 'The update could not be downloaded:\n' + e.message + '\n\nThe dashboard keeps working as it is. Try again later.');
-    showBanner();
-  }
-}
-
-ipcMain.on('nq-update-now', () => applyUpdate());
-ipcMain.on('nq-update-later', () => { pendingUpdate = null; });
+ipcMain.on('nq-update-now', () => { if (updater && appReady) updater.quitAndInstall(true, true); });   // quiet install, then reopen
+ipcMain.on('nq-update-later', () => { barHidden = true; });
 
 /* ---------------- window ---------------- */
 const STATE_FILE = () => path.join(app.getPath('userData'), 'window-state.json');
@@ -270,13 +303,18 @@ async function createWindow() {
   win.webContents.on('did-finish-load', () => showBanner());
   await win.loadURL(loadingPage('Starting the data feed…'));
 
+  // pages that arrive within a few seconds are used right away
+  const pages = Promise.race([updatePages(), new Promise(r => setTimeout(r, 8000))]);
   const { py, status } = await startProxies();
+  await pages;
   if (!py && status.some(x => x.includes('Python not found'))) {
     dialog.showErrorBox('NQ Dashboard', 'Python was not found, so the data feed could not start.\n\nThe dashboard will open with sample data.');
   }
-  if (win) await win.loadFile(path.join(contentDir(), 'ndx-breadth-dashboard.html'));
-  checkForUpdate();
-  setInterval(checkForUpdate, 6 * 3600e3);   // and every 6 hours while it stays open
+  await showDashboard();
+  setUpUpdater();
+  checkApp();
+  setInterval(() => { updatePages(); checkApp(); }, TEST_FEED ? 15e3 : 3600e3);   // and every hour while it stays open
+  setInterval(reloadWhenQuiet, TEST_FEED ? 5e3 : 60e3);
 }
 
 /* ---------------- app lifecycle ---------------- */

@@ -25,8 +25,12 @@ Everything it needs, including Python, is inside the app.
 
 ## Updates
 
-- The app checks this repository for new dashboard pages when it starts and every 6 hours. When there is one, a bar shows **Update available** with **Update now** and **Later**. Update now takes a few seconds and doesn't need a reinstall.
-- For a rare bigger update, the bar links to the new download on the Releases page.
+The app keeps itself up to date. You don't have to click anything.
+
+- **Dashboard changes** are downloaded from this repository when the app opens, and every hour after that. If the app is already open, the new version shows once the computer is idle and the market is closed, or the next time you open it.
+- **Bigger app updates** download in the background and install when you close the app. A bar at the top tells you when one is ready. Click **Restart now** if you don't want to wait.
+- Every download is checked before it's used.
+- Version 1.2.0 and older can't install app updates by themselves. Download the newest installer once from the Releases page.
 
 ## Run from source (Windows, Mac or Linux)
 

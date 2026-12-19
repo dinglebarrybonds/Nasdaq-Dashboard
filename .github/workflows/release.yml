@@ -53,7 +53,12 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: app/dist/*.exe
+          # latest.yml tells installed apps about the new version
+          files: |
+            app/dist/*.exe
+            app/dist/*.exe.blockmap
+            app/dist/latest.yml
+          fail_on_unmatched_files: true
           body_path: .github/release-notes.md
 
       - name: Keep installer as a build artifact

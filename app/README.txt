@@ -11,12 +11,12 @@ Run it from source
 
 What it does
 - Starts the Yahoo proxy (port 3002) in the background. No black windows.
-  From source it also starts the Webull proxy if webull-proxy\config.json exists.
+  The Alpaca, Webull and Schwab helpers start too and wait until you connect.
 - Opens the dashboard in its own window and remembers the window size.
 - Web links open in your normal browser.
-- The installed app checks GitHub for newer dashboard pages and shows an
-  "Update available" bar with Update now / Later.
-- Closing the window stops the proxy the app started.
+- The installed app updates itself from GitHub: dashboard pages when it opens,
+  bigger updates in the background, installed when you close it.
+- Closing the window stops the helpers the app started.
 
 Handy keys
 - F5 or Ctrl+R: reload.   Alt: show the menu bar.   Ctrl + / Ctrl - / Ctrl 0: zoom.
