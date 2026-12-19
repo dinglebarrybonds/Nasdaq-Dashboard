@@ -8,10 +8,10 @@ Made by Dinglebarrybonds. Free to use. This is not investment advice.
 
 - **Morning brief**: one calendar with this week's economic events and earnings, today's releases with results and a bullish / neutral / bearish rating for each release, a short market overview, the main stories, and top news. It updates several times each weekday morning (about 5:30, 8:35, 9:46, 10:01 and 11:31 AM ET) and on Saturdays and Sundays (about 5:00 AM and 6:01 PM ET).
 - **Economy and earnings**: the latest data releases and recent earnings with takeaways.
-- **Breadth**: how many Nasdaq-100 stocks are above their 20, 50 and 200-day averages, with a 90-day history. It also shows where the index futures (NQ, ES, RTY, YM), gold, oil, the 10-year note, VIX futures and the dollar index sit against the same averages.
+- **Breadth**: how many Nasdaq-100 stocks are above their 20, 50 and 200-day averages, with a 90-day history, and how many are above the previous day's high, below its low, or inside the range. It also shows where the index futures (NQ, ES, RTY, YM), gold, oil, the 10-year note, VIX futures and the dollar index sit against the same averages.
 - **Leaders and laggards**: advancers and decliners plus a heat map.
-- **Levels**: charts for SPY, QQQ, IWM, DIA, VIX and the 12 biggest Nasdaq-100 companies by index weight (checked once a day), from 1 minute to weekly. Show them 1 to 4 wide, fit them all on the screen, or switch to Single for one big chart. Click a chart to add your own levels and get an alert when price reaches them.
-- **Alerts and event pop-ups**: a pop-up one minute before each economic release.
+- **Levels**: charts for SPY, QQQ, IWM, DIA, VIX and the 12 biggest Nasdaq-100 companies by index weight (checked once a day), from 1 minute to weekly. Show them 1 to 4 wide, fit them all on the screen, or switch to Single for one big chart. Type any US stock or ETF ticker to add its chart. Click a chart to add your own levels and get an alert when price reaches them.
+- **Alerts and event pop-ups**: an alert when a big Nasdaq-100 stock touches the previous day's high or low, or a 2-minute candle closes beyond it. Plus a pop-up one minute before each economic release.
 
 It works right away with Yahoo Finance prices, which are delayed about 10 to 15 minutes. The strip at the top (Nasdaq-100, S&P 500, chip stocks, IWM, DIA, VIX, 10-year yield, dollar index, gold, Bitcoin) is real-time for everyone. You don't need an account or a key. For live prices, connect a **free Alpaca account (recommended)**, or your own Webull or Charles Schwab account.
 
