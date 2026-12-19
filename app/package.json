@@ -1,7 +1,7 @@
 {
   "name": "nq-dashboard",
   "productName": "Nasdaq Dashboard",
-  "version": "1.3.1",
+  "version": "1.3.2",
   "description": "A tool for market prep and intraday monitoring focused on the Nasdaq 100.",
   "author": "Dinglebarrybonds",
   "main": "main.js",
@@ -25,7 +25,7 @@
     "productName": "Nasdaq Dashboard",
     "artifactName": "Nasdaq-Dashboard-Setup-${version}.${ext}",
     "directories": { "output": "dist" },
-    "publish": { "provider": "github", "owner": "dinglebarrybonds", "repo": "nq-dashboard-share" },
+    "publish": { "provider": "github", "owner": "dinglebarrybonds", "repo": "Nasdaq-Dashboard" },
     "files": ["main.js", "preload.js", "package.json"],
     "extraResources": [
       { "from": "../ndx-breadth-dashboard.html", "to": "content/ndx-breadth-dashboard.html" },

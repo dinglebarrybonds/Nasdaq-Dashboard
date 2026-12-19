@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Nasdaq Breadth + Mega-Cap + Macro MA Monitor</title>
+<title>Nasdaq-Dashboard</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 :root{
@@ -173,7 +173,7 @@ header #nqUpd span{flex:1}
 </head>
 <body>
 <header>
-  <h1>NASDAQ BREADTH + MEGA-CAP + MACRO MA MONITOR</h1>
+  <h1>Nasdaq-Dashboard</h1>
   <span id="credit" title="Date of the latest dashboard update">Made by Dinglebarrybonds · updated <span id="updated">Dec 19, 2026</span></span>
   <span id="srcBadge" class="badge loading">LOADING</span>
   <span id="asof"></span>
@@ -188,8 +188,7 @@ header #nqUpd span{flex:1}
     <option value="schwab">Schwab (live)</option>
   </select>
   <button id="connectBtn" title="Connect a free Alpaca account, or your own Webull or Schwab account, for live prices">Connect live data</button>
-  <button id="refreshBtn" title="Reload all data now">Refresh</button>
-  <a href="morning-brief-dashboard.html" target="_blank" title="Open the morning brief full-screen in a new tab" style="border:1px solid var(--line);border-radius:3px;padding:3px 8px">Full brief ↗</a>
+  <button id="refreshBtn" title="Reload prices and the morning brief, and check for a dashboard update">Refresh</button>
   <div id="mstrip" class="mstrip"><span class="d">VIX · 10Y · DXY loading…</span></div>
 </header>
 <script>
@@ -493,15 +492,11 @@ const SECTIONS = [
 ];
 const SHORT = {brief:'Morning brief', breadth:'Breadth',
   heat:'Leaders/laggards', intraday:'Charts', alerts:'Alerts', levels:'Levels', econ:'Economy', earnings:'Earnings'};
-let visible = load('sections', null);
-if (!Array.isArray(visible)) visible = SECTIONS.map(s => s.id);
-visible = visible.filter(id => SECTIONS.some(s => s.id === id));
-{ // sections added in later versions start out visible (the morning brief goes to the top)
-  let known = load('knownSections', null);
-  if (!Array.isArray(known)) known = SECTIONS.map(s => s.id).filter(id => id !== 'brief');   // saved before the brief existed
-  for (const s of SECTIONS) if (!known.includes(s.id) && !visible.includes(s.id)) s.id === 'brief' ? visible.unshift(s.id) : visible.push(s.id);
-  store('knownSections', SECTIONS.map(s => s.id)); store('sections', visible);
-}
+// Every section is open each time the dashboard starts (user choice). Hidden ones stay hidden only until it is closed (a Refresh/reload keeps them).
+let visible = null;
+try { visible = JSON.parse(sessionStorage.getItem('ndx.sections')); } catch (e) {}
+visible = SECTIONS.map(s => s.id).filter(id => !Array.isArray(visible) || visible.includes(id));
+const saveSections = () => { try { sessionStorage.setItem('ndx.sections', JSON.stringify(visible)); } catch (e) {} };
 const LINKED = {intraday: ['intraday', 'levels']};   // one button shows/hides both panels
 visible = visible.filter(id => id !== 'levels'); if (visible.includes('intraday')) visible.push('levels');
 const isOn = id => visible.includes(id);
@@ -519,7 +514,7 @@ function buildSections() {
   }
   for (const [txt, ids] of [['all', () => SECTIONS.map(s => s.id)], ['none', () => []]]) {
     const b = document.createElement('button'); b.textContent = txt; b.className = 'allnone'; b.title = txt === 'all' ? 'Show every section' : 'Hide every section';
-    b.onclick = () => { const was = new Set(visible); visible = ids(); store('sections', visible); applySections(); visible.filter(id => !was.has(id)).forEach(id => { renderSection(id); if (id === 'levels') loadLevels(); }); };
+    b.onclick = () => { const was = new Set(visible); visible = ids(); saveSections(); applySections(); visible.filter(id => !was.has(id)).forEach(id => { renderSection(id); if (id === 'levels') loadLevels(); }); };
     bar.appendChild(b);
   }
   applySections();
@@ -533,7 +528,7 @@ function applySections() {
 function toggleSection(id) {
   const ids = LINKED[id] || [id], on = !isOn(id);
   visible = visible.filter(x => !ids.includes(x)); if (on) visible.push(...ids);
-  store('sections', visible); applySections();
+  saveSections(); applySections();
   if (on) for (const x of ids) { renderSection(x); if (x === 'levels') loadLevels(); }
 }
 const body = id => $('#sec-' + id + ' .pb');
@@ -1414,6 +1409,24 @@ async function refreshAll() {
   await loadIntraday();
   loadLevels();
 }
+// Refresh button: prices, the top strip, the morning brief, and (in the app) a check for a dashboard update.
+// When there are new pages the app reloads this window itself.
+const appCheck = () => { const a = window.nqUpdate || window.nqApp; return a && a.check ? a.check().catch(() => ({pages: 'error'})) : Promise.resolve(null); };
+async function refreshEverything() {
+  const b = $('#refreshBtn'); if (b.disabled) return;
+  b.disabled = true; b.textContent = 'Refreshing…';
+  try {
+    const u = await appCheck();   // first, so a new page never loads while the price helper is busy
+    if (u && u.pages === 'new') return;
+    await Promise.all([refreshAll(), loadBrief(), loadMacroStrip()]);
+    if (!u) toast('Data refreshed.');
+    else if (u.app === 'ready') toast(`Data refreshed. App version ${u.version} is ready: click Restart now at the top.`, 'up', 12000);
+    else if (u.app === 'downloading') toast(`Data refreshed. App version ${u.version} is downloading. A bar appears at the top when it is ready.`, 'up', 12000);
+    else if (u.pages === 'error' || u.app === 'error') toast('Data refreshed, but the update check did not work. Try again in a few minutes.', 'down');
+    else toast('Data refreshed. The dashboard is up to date.');
+  } catch (e) { toast('Refresh did not finish: ' + e.message, 'down'); }
+  finally { b.disabled = false; b.textContent = 'Refresh'; }
+}
 document.addEventListener('DOMContentLoaded', async () => {
   $('#evAlerts').checked = load('evAlerts', true);
   $('#evAlerts').onchange = e => { store('evAlerts', e.target.checked); if (!e.target.checked) hideEventPop(); };
@@ -1423,7 +1436,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   setInterval(checkEventPops, 5000);
   $('#popAlerts').checked = load('popAlerts', false);
   $('#popAlerts').onchange = e => store('popAlerts', e.target.checked);
-  $('#refreshBtn').onclick = () => refreshAll();
+  $('#refreshBtn').onclick = refreshEverything;
   $('#sourceSel').value = S.pref; drawDefault();
   $('#sourceSel').onchange = e => chooseSource(e.target.value);
   $('#connectBtn').onclick = () => openConn(); $('#connX').onclick = closeConn;

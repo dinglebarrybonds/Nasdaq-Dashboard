@@ -14,7 +14,7 @@ const http = require('http');
 const https = require('https');
 const crypto = require('crypto');
 
-const REPO = 'dinglebarrybonds/nq-dashboard-share';
+const REPO = 'dinglebarrybonds/Nasdaq-Dashboard';
 const testUrl = v => (/^http:\/\/127\.0\.0\.1:\d+(\/|$)/.test(v || '') ? v : '');   // for testing only: this computer, nothing else
 const RAW = testUrl(process.env.NQ_UPDATE_URL) || `https://raw.githubusercontent.com/${REPO}/main`;
 const TEST_FEED = testUrl(process.env.NQ_UPDATE_FEED);
@@ -171,14 +171,15 @@ function get(url, ms = 20000) {
 
 let pagesBusy = false;
 async function updatePages() {
-  if (!UPDATES_ON || pagesBusy) return;
+  if (!UPDATES_ON) return 'off';
+  if (pagesBusy) return 'busy';
   pagesBusy = true;
   const tmp = path.join(app.getPath('userData'), 'content-new');
   try {
     const u = JSON.parse((await get(`${RAW}/version.json?t=${Date.now()}`)).toString('utf8'));
     const local = readVersion(contentDir()) || {};
-    if (cmpVer(u.version, local.version) <= 0) return;
-    if (u.min_app && cmpVer(u.min_app, app.getVersion()) > 0) return;   // these pages come with the next app update
+    if (cmpVer(u.version, local.version) <= 0) return 'same';
+    if (u.min_app && cmpVer(u.min_app, app.getVersion()) > 0) return 'same';   // these pages come with the next app update
     const files = Array.isArray(u.files) ? u.files : [];
     if (!files.includes('ndx-breadth-dashboard.html')) throw new Error('update has no dashboard page');
     fs.rmSync(tmp, { recursive: true, force: true });
@@ -198,7 +199,8 @@ async function updatePages() {
     fs.renameSync(tmp, dest);
     pagesWaiting = u;
     ulog(`pages ${u.version} saved`);
-  } catch (e) { ulog(`pages: ${e.message}`); }   // offline or not ready: tried again later
+    return 'new';
+  } catch (e) { ulog(`pages: ${e.message}`); return 'error'; }   // offline or not ready: tried again later
   finally { pagesBusy = false; }
 }
 
@@ -233,6 +235,23 @@ function setUpUpdater() {
 }
 function checkApp() { if (updater && !appReady) updater.checkForUpdates().catch(() => {}); }   // errors are logged above
 
+// The Refresh button: look for new pages and a new app version now, and show new pages right away.
+async function checkNow() {
+  const out = { pages: 'same', app: 'same', version: '' };
+  const app1 = (async () => {
+    if (appReady) { barHidden = false; showBanner(); return { app: 'ready', version: appReady }; }
+    if (!updater) return {};
+    const r = await updater.checkForUpdates(), v = r && r.updateInfo && r.updateInfo.version;
+    return v && cmpVer(v, app.getVersion()) > 0 ? { app: 'downloading', version: v } : {};
+  })().catch(() => ({ app: 'error' }));
+  let pages = await updatePages();
+  for (let i = 0; pages === 'busy' && i < 20; i++) { await new Promise(r => setTimeout(r, 500)); pages = await updatePages(); }
+  if (pagesWaiting) pages = 'new';
+  Object.assign(out, await app1, { pages });
+  if (pages === 'new') setTimeout(() => showDashboard().catch(() => {}), 100);
+  return out;
+}
+
 function showBanner() {
   if (!win || win.isDestroyed() || !appReady || barHidden) return;
   const msg = `Nasdaq Dashboard ${appReady} is ready. It installs by itself when you close the app.`;
@@ -252,6 +271,7 @@ function showBanner() {
 }
 
 ipcMain.on('nq-update-now', () => { if (updater && appReady) updater.quitAndInstall(true, true); });   // quiet install, then reopen
+ipcMain.handle('nq-check', checkNow);
 ipcMain.on('nq-update-later', () => { barHidden = true; });
 
 /* ---------------- window ---------------- */
