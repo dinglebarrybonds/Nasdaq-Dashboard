@@ -298,16 +298,12 @@ const NAMES = {
  NBIS:'Nebius Group',ANT:'Anthropic',GM:'General Motors',HLT:'Hilton Worldwide',KMB:'Kimberly-Clark',MDLN:'Medline',
 };
 
-/* Futures. inverse:true means a rising price is bad for stocks (colors flipped). */
+/* Index futures (daily only: the FUTURES table in the Breadth section) and VIX. inverse:true means a rising price is bad for stocks (colors flipped). */
 const MACRO = [
   {group:'index', label:'NQ',  name:'Nasdaq-100 E-mini',  symbol:'/NQ',  dp:2, inverse:false, rough:26376},
   {group:'index', label:'ES',  name:'S&P 500 E-mini',     symbol:'/ES',  dp:2, inverse:false, rough:6900},
   {group:'index', label:'RTY', name:'Russell 2000 E-mini',symbol:'/RTY', dp:1, inverse:false, rough:2500},
   {group:'index', label:'YM',  name:'Dow E-mini',         symbol:'/YM',  dp:0, inverse:false, rough:48000},
-  {group:'macro', label:'CL',  name:'Crude oil (WTI)',    symbol:'/CL',  dp:2, inverse:false, rough:62},
-  {group:'macro', label:'GC',  name:'Gold',               symbol:'/GC',  dp:1, inverse:false, rough:4300},
-  {group:'macro', label:'ZN',  name:'10-year T-note',     symbol:'/ZN',  dp:3, inverse:false, rough:112},
-  {group:'macro', label:'DX',  name:'US dollar index',    symbol:'/DX',  dp:2, inverse:false, rough:99},
   {group:'macro', label:'VIX', name:'CBOE volatility index', symbol:'$VIX', dp:2, inverse:true, rough:17},
 ];
 const INDEX_FUT = MACRO.filter(m => m.group === 'index').map(m => m.symbol);
@@ -619,6 +615,29 @@ async function chooseSource(src) {
   openConn(src);   // not connected yet: keep the current prices and show how to connect
 }
 
+/* Index futures: Yahoo's combined series (NQ=F) keeps the expired contract's last price on expiration day and
+   jumps at every contract change. So the active contract's own history is used, always from Yahoo (delayed).
+   The contract changes on the Monday of expiration week (Mar, Jun, Sep, Dec; expiration = third Friday). */
+function frontContract(day = etDate()) {
+  let [y, m] = day.split('-').map(Number);
+  for (m = Math.ceil(m / 3) * 3; ; m += 3) {
+    if (m > 12) { m = 3; y++; }
+    const first = new Date(Date.UTC(y, m - 1, 1)).getUTCDay(), third = 1 + (5 - first + 7) % 7 + 14;
+    if (day < new Date(Date.UTC(y, m - 1, third - 4)).toISOString().slice(0, 10)) return {code: {3: 'H', 6: 'M', 9: 'U', 12: 'Z'}[m] + String(y).slice(2), label: {3: 'Mar', 6: 'Jun', 9: 'Sep', 12: 'Dec'}[m] + ' ' + y};
+  }
+}
+async function futuresHistory(sym) {
+  const get = s => fetchJSON(CONFIG.YAHOO_PROXY + '/history/' + enc(s) + '?bars=' + CONFIG.BARS), m = MACRO.find(x => x.symbol === sym), fc = frontContract();
+  let a;
+  try { a = await get(sym.slice(1) + fc.code + (sym === '/YM' ? '.CBT' : '.CME')); if (a.closes.length < 30) throw new Error('too short'); }
+  catch (e) { m.contract = ''; return get(sym); }
+  m.contract = fc.label;
+  if (a.closes.length < 210) {   // newer contract: fill the older days from the combined series, scaled to join up
+    try { const c = (await get(sym)).closes, k = c.length - a.closes.length; if (k > 0) a.closes = [...c.slice(0, k).map(v => v * a.closes[0] / c[k]), ...a.closes]; } catch (e) {}
+  }
+  return a;
+}
+
 async function loadDaily() {
   S.source = await pickSource();
   scheduleIntraday();
@@ -631,7 +650,7 @@ async function loadDaily() {
   const out = {}; let done = 0, failed = [], lastT = 0;
   $('#srcBadge').className = 'badge loading'; $('#srcBadge').textContent = 'LOADING';
   await pool(syms, CONFIG.FETCH_CONCURRENCY, async (s) => {
-    try { const j = await fetchJSON(api('/history/' + enc(s) + '?bars=' + CONFIG.BARS)); out[s] = j.closes; S.dailyLastT[s] = j.lastT; if (j.lastT > lastT && !s.startsWith('/') && !s.startsWith('$')) lastT = j.lastT; }
+    try { const j = INDEX_FUT.includes(s) ? await futuresHistory(s) : await fetchJSON(api('/history/' + enc(s) + '?bars=' + CONFIG.BARS)); out[s] = j.closes; S.dailyLastT[s] = j.lastT; if (j.lastT > lastT && !s.startsWith('/') && !s.startsWith('$')) lastT = j.lastT; }
     catch (e) { out[s] = null; failed.push(s); }
     done++; $('#progress').textContent = `loading daily bars ${done}/${syms.length}…`;
   });
@@ -694,8 +713,10 @@ function renderBreadth() {
     <div class="card" title="Stocks whose last close is the highest (or lowest) close of the last 52 weeks."><div class="t">NEW HIGHS / LOWS (52-WEEK)</div>
       <div class="big"><span class="g">${b.nh}</span> <span class="d">/</span> <span class="r">${b.nl}</span></div><div class="sub">closing basis</div></div>
   </div><div id="breadthHist" style="margin-top:12px"></div>
+  <div style="display:flex;align-items:baseline;gap:10px;margin:14px 0 6px"><b style="font-size:12px;letter-spacing:.05em">INDEX FUTURES vs MOVING AVERAGES</b><span id="futSummary" class="hint"></span></div><div id="breadthFut"></div>
   <div style="display:flex;align-items:baseline;gap:10px;margin:14px 0 6px"><b style="font-size:12px;letter-spacing:.05em">TOP 20 BY WEIGHT vs MOVING AVERAGES</b><span id="topSummary" class="hint"></span></div><div id="breadthTop"></div>`;
   renderHistory();
+  renderMATable('fut', INDEX_FUT, false);
   renderMATable('top', TOP.slice(0, CONFIG.TOP_N).map(t => t[0]), true);
   status('breadth', `${b.n} of ${STOCKS.length} names with data · chart: last ${CONFIG.HISTORY_DAYS} trading days, today's members`);
 }
@@ -719,7 +740,6 @@ function renderHistory() {
   const X = i => L + i * (W - L - R) / (n - 1), Y = v => T + (100 - v) * (Hh - T - B) / 100;
   let g = '';
   for (const v of [0, 20, 40, 60, 80, 100]) g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v === 50 ? '#3a4558' : '#1e2633'}" ${v === 50 ? 'stroke-dasharray="4 4"' : ''}/><text x="${L - 6}" y="${Y(v) + 4}" fill="#7d8899" font-size="11" text-anchor="end">${v}%</text>`;
-  const ref = S.daily['/NQ'] || S.daily[STOCKS[0]] || [];
   g += `<text x="${L}" y="${Hh - 4}" fill="#7d8899" font-size="11">${n} trading days ago</text><text x="${W - R}" y="${Hh - 4}" fill="#7d8899" font-size="11" text-anchor="end">latest</text>`;
   const cols = {20: '#60a5fa', 50: '#f59e0b', 200: '#a78bfa'};
   for (const k of [200, 50, 20]) g += `<path d="${svgPath(r[k], X, Y)}" fill="none" stroke="${cols[k]}" stroke-width="${k === 20 ? 1.4 : 2}"><title>% above ${k}-day MA</title></path>`;
@@ -745,16 +765,17 @@ function renderMATable(id, syms, withWeight) {
   let rows = '';
   for (const s of syms) {
     const m = MACRO.find(x => x.symbol === s), inv = m ? m.inverse : false, st = stats(s);
-    const label = m ? m.label : s, nm = nameOf(s);
+    const label = m ? m.label : s, nm = nameOf(s) + (m && m.contract ? ' · ' + m.contract : '');
     if (!st) { rows += `<tr title="${esc(nm)}: no data from the source for this symbol."><td class="sym">${esc(label)}</td><td class="l nm">${esc(nm)}</td>${withWeight ? `<td class="num">${fmt(WEIGHT[s], 2)}%</td>` : ''}<td colspan="6" class="d" style="text-align:center">no data</td></tr>`; continue; }
     const tip = `${nm} (${s}): last daily close ${fmtSym(s, st.last)}, ${pct(st.chg)} vs prior close. Pills show distance from the 20/50/200-day simple moving averages of daily closes${inv ? '. Colors are flipped: a rising ' + label + ' is usually bad for stocks' : ''}. Trend: UPTREND = above all three, DOWNTREND = below all three, otherwise MIXED.`;
     rows += `<tr title="${esc(tip)}"><td class="sym">${esc(label)}</td><td class="l nm">${esc(nm)}</td>${withWeight ? `<td class="num">${fmt(WEIGHT[s], 2)}%</td>` : ''}
       <td class="num">${fmtSym(s, st.last)}</td><td class="num ${cls(st.chg, inv)}">${pct(st.chg)}</td>
       <td>${maPill(st.d20, inv)}</td><td>${maPill(st.d50, inv)}</td><td>${maPill(st.d200, inv)}</td><td>${trendTag(st.trend, inv)}</td></tr>`;
   }
-  const el = id === 'top' ? document.getElementById('breadthTop') : body(id); if (!el) return;
+  const el = document.getElementById(id === 'top' ? 'breadthTop' : 'breadthFut'); if (!el) return;
   el.innerHTML = `<table><thead><tr><th>SYM</th><th class="l">NAME</th>${withWeight ? '<th>WEIGHT</th>' : ''}<th>LAST</th><th>1D %</th><th>vs 20-DAY MA</th><th>vs 50-DAY MA</th><th>vs 200-DAY MA</th><th>TREND</th></tr></thead><tbody>${rows}</tbody></table>`;
-  if (id === 'top') { const up = syms.filter(s => stats(s)?.trend === 'UPTREND').length, dn = syms.filter(s => stats(s)?.trend === 'DOWNTREND').length; const ts = document.getElementById('topSummary'); if (ts) ts.textContent = `${up} uptrend · ${dn} downtrend · ${syms.length - up - dn} mixed`; }
+  const n = t => syms.filter(s => stats(s)?.trend === t).length, up = n('UPTREND'), dn = n('DOWNTREND'), ts = document.getElementById(id === 'top' ? 'topSummary' : 'futSummary');
+  if (ts) ts.textContent = `${up} uptrend · ${dn} downtrend · ${syms.length - up - dn} mixed${id === 'fut' ? ' · daily, delayed' : ''}`;
 }
 
 /* ---------- heat map ---------- */
@@ -887,7 +908,7 @@ function renderHeat() {
 const LEVEL_NAMES = {pdh: 'previous day high', pdl: 'previous day low', pdc: 'previous day close', onh: 'overnight high', onl: 'overnight low', onv: 'overnight VWAP', orh: 'opening range high', orl: 'opening range low', vwap: 'session VWAP'};
 const LEVEL_SHORT = {pdh: 'PDH', pdl: 'PDL', pdc: 'PDC', onh: 'ONH', onl: 'ONL', onv: 'ONV', orh: 'ORH', orl: 'ORL', vwap: 'VWAP'};
 const LEVEL_COL = {pdh: '#22c55e', pdl: '#ef4444', pdc: '#94a3b8', onh: '#38bdf8', onl: '#f472b6', onv: '#a78bfa', orh: '#facc15', orl: '#facc15', vwap: '#f59e0b'};
-// Futures are left out of the short-timeframe charts on purpose (daily tables and 1h/4h/D levels only).
+// Futures are left out of the fast charts on purpose (daily FUTURES table in Breadth only).
 const intraSyms = () => TOP.slice(0, CONFIG.INTRA_TOP_N).map(t => t[0]);
 
 function intraTrend(p, a, b, c) { if (![p, a, b, c].every(fin)) return '—'; if (p > a && a > b && b > c) return 'UPTREND'; if (p < a && a < b && b < c) return 'DOWNTREND'; return 'MIXED'; }
@@ -1015,10 +1036,8 @@ function renderAlerts() {
    Levels: support / resistance
    ===================================================================== */
 const TFS = ['1m', '5m', '15m', '30m', '1h', '4h', '1d'];
-const FUT_TFS = ['1h', '4h', '1d'];            // futures: bigger timeframes only
-const tfsFor = s => INDEX_FUT.includes(s) ? FUT_TFS : TFS;
-const tfOf = s => { const t = S.levelsTF[s] || '1h'; return tfsFor(s).includes(t) ? t : '1h'; };
-// Futures left out: they only come delayed (Yahoo) until Webull offers futures data.
+const tfOf = s => { const t = S.levelsTF[s] || '1h'; return TFS.includes(t) ? t : '1h'; };
+// No futures here or in the intraday charts (user choice): they only appear in the daily FUTURES table.
 const levelSyms = () => [...CONFIG.LEVELS_ETFS, ...CONFIG.LEVELS_STOCKS];
 function findLevels(cs) {
   const K = CONFIG.LEVELS_PIVOT_K, pts = [];
@@ -1114,7 +1133,7 @@ function renderLevels() {
   body('levels').innerHTML = `<div class="lgrid">${syms.map(s => {
     const tf = tfOf(s);
     return `<div class="lcard" data-sym="${esc(s)}"><div class="top"><span class="sym">${esc(labelOf(s))}</span><span class="d">${esc(nameOf(s))}</span>
-      <span class="tfs" style="margin-left:auto">${tfsFor(s).map(t => `<button data-tf="${t}" class="${t === tf ? 'on' : ''}">${t === '1d' ? 'D' : t}</button>`).join('')}</span></div><div class="chart">${levelSVG(s)}</div></div>`;
+      <span class="tfs" style="margin-left:auto">${TFS.map(t => `<button data-tf="${t}" class="${t === tf ? 'on' : ''}">${t === '1d' ? 'D' : t}</button>`).join('')}</span></div><div class="chart">${levelSVG(s)}</div></div>`;
   }).join('')}</div>`;
   body('levels').querySelectorAll('.lcard').forEach(el => {
     const s = el.dataset.sym;
