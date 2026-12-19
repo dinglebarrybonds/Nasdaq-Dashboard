@@ -185,7 +185,7 @@ header #nqUpd span{flex:1}
   <span id="progress"></span>
   <span class="spacer"></span>
   <label title="Pop up in the middle of the screen 1 minute before each event in today's economic calendar"><input type="checkbox" id="evAlerts"> event pop-ups</label>
-  <label title="Show a pop-up for every new alert"><input type="checkbox" id="popAlerts"> pop up alerts</label>
+  <label title="Show a pop-up for new alerts on the tickers in the Levels section"><input type="checkbox" id="popAlerts"> pop up alerts</label>
   <select id="sourceSel" title="Where the price data comes from. To choose the one the dashboard opens with, click Connect live data, then Make default.">
     <option value="alpaca">Alpaca (live, free) · Recommended</option>
     <option value="yahoo">Yahoo (delayed, no login)</option>
@@ -242,8 +242,9 @@ const CONFIG = {
 
   // Levels charts: only the levels people add themselves (no automatic levels, user choice)
   LEVELS_BARS: 250,
-  LEVELS_REFRESH_SEC: 300,
-  LEVELS_ETFS: ['SPY','QQQ','IWM','DIA','$VIX'],   // shown first in Levels; VIX comes from Yahoo (delayed)
+  LEVELS_REFRESH_SEC: 300,   // full reload of the candles
+  LEVELS_LIVE_SEC: 10,       // Alpaca, Webull and Schwab: the last candle follows the live price this often while the market is open
+  LEVELS_ETFS: ['SPY','QQQ','IWM','DIA','$VIX'],   // shown first in Levels; VIX candles come from Yahoo, its live price from CNBC
   LEVELS_TOP_N: 12,          // then this many Nasdaq-100 companies, in order of index weight (not market cap)
 
   // Morning brief (written by the scheduled cloud tasks, read from GitHub)
@@ -936,6 +937,7 @@ async function loadMacroStrip() {
   macroBusy = true;
   try {
     const live = await liveMacro().catch(e => { console.warn('Live VIX/10Y/DXY unavailable, using Yahoo', e); return {}; });
+    S.macroLive = live; S.macroLiveT = Date.now();
     let nLive = 0, nOld = 0;
     const out = await Promise.all(MSTRIP.map(async m => {
       try {
@@ -1019,7 +1021,8 @@ function saveAlerts() { store('alerts', {day: etDate(), list: S.alerts.slice(-50
 function addAlert(sym, dir, msg) {
   if (load('alerts', {}).day && load('alerts', {}).day !== etDate()) S.alerts = [];   // new trading day
   const a = {t: Date.now(), sym, dir, msg}; S.alerts.push(a); saveAlerts();
-  if ($('#popAlerts').checked) toast(`${dir === 'up' ? '▲' : '▼'} ${msg}`, dir === 'up' ? 'up' : 'dn', 9000);
+  // pop-ups only for the tickers in the Levels section, plus the user's own levels (user choice); the Alerts list keeps every alert
+  if ($('#popAlerts').checked && (levelSyms().includes(sym) || msg.includes('my level'))) toast(`${dir === 'up' ? '▲' : '▼'} ${msg}`, dir === 'up' ? 'up' : 'dn', 9000);
 }
 function bandSide(p, lvl, bandPct, prev) { const b = bandPct / 100; if (p > lvl * (1 + b)) return 'above'; if (p < lvl * (1 - b)) return 'below'; return prev; }
 function detectAlerts(sym, r) {
@@ -1131,7 +1134,44 @@ async function loadLevels() {
   const syms = levelSyms();
   await pool(syms, CONFIG.FETCH_CONCURRENCY, async s => loadLevelSym(s, false));
   renderLevels();
-  status('levels', `updated ${new Date().toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'})} · every ${CONFIG.LEVELS_REFRESH_SEC / 60} min`);
+  levelStatus();
+}
+function levelStatus(live) {
+  const tm = new Date().toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit', ...(live ? {second: '2-digit'} : {})}), open = etSession() === 'open';
+  status('levels', live ? `live · ${tm}` : isLive(S.source) && !open ? `market closed · live when it opens` : `updated ${tm} · every ${CONFIG.LEVELS_REFRESH_SEC / 60} min`);
+}
+// Live price into the last candle (charts show regular hours only, so nothing moves before 9:30 or after 4:00 ET)
+const TF_MS = {'1m': 60e3, '5m': 300e3, '15m': 900e3, '30m': 1800e3, '1h': 3600e3, '4h': 14400e3};
+const levelReload = {};
+let levelLiveBusy = false;
+function putLivePrice(s, px, at) {   // true = the chart changed
+  const d = S.candles[s], tf = levelTF(); if (!d || !d.cs || !d.cs.length || d.tf !== tf || !fin(px) || !at) return false;
+  const day = x => etDate(new Date(x)), today = day(Date.now());
+  if (day(at) !== today || etSession(new Date(at)) !== 'open') return false;
+  let c = d.cs[d.cs.length - 1], stale = false;
+  if (tf === '1w') { if (Date.now() - c.t >= 6.9 * 864e5) return false; }
+  else if (tf === '1d') stale = day(c.t + 6 * 3600e3) !== today;   // some sources stamp daily candles at midnight
+  else {
+    if (at < c.t) return false;
+    const k = Math.floor((at - c.t) / TF_MS[tf]);
+    if (k === 1 && day(c.t) === today) { d.cs.push(c = {t: c.t + TF_MS[tf], o: px, h: px, l: px, c: px, v: 0}); if (d.cs.length > CONFIG.LEVELS_BARS) d.cs.shift(); return true; }
+    stale = k > 0;
+  }
+  if (stale) { if (Date.now() - (levelReload[s] || 0) > 60e3) { levelReload[s] = Date.now(); loadLevelSym(s); } return false; }   // candles are missing in between: load them
+  if (c.c === px) return false;
+  c.c = px; c.h = Math.max(c.h, px); c.l = Math.min(c.l, px); return true;
+}
+async function loadLevelsLive() {
+  if (levelLiveBusy || !isOn('levels') || !isLive(S.source) || etSession() !== 'open' || document.hidden) return;
+  levelLiveBusy = true;
+  try {
+    const j = await fetchJSON(api('/quotes?symbols=' + levelSyms().filter(s => s[0] !== '$').map(enc).join(',')), 20000), q = {...((j && j.quotes) || {})};
+    const v = S.macroLive && S.macroLive['.VIX']; if (v) q['$VIX'] = {price: v.a, t: S.macroLiveT};
+    let n = 0;
+    for (const s of levelSyms()) if (q[s]) { n++; if (putLivePrice(s, q[s].price, q[s].t) && !S.levelDrag && shownSyms().includes(s)) drawLevelCard(s); }
+    if (n) levelStatus(true);
+  } catch (e) { levelStatus(); }   // the 5-minute reload still runs
+  finally { levelLiveBusy = false; }
 }
 // Weekly candles always come from the Yahoo proxy, whatever the data source.
 const weeklyCandles = async s => (await fetchJSON(CONFIG.YAHOO_PROXY + `/hourly/${enc(s)}?bars=${CONFIG.LEVELS_BARS}&tf=1w`)).candles;
@@ -1231,19 +1271,19 @@ function wireLevelChart(svg, s) {
   const vy = ev => { const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()).y; };
   const near = y => { const u = S.userLevels[s] || []; let best = -1, bd = 7; u.forEach((l, i) => { const d = Math.abs(G.Y(Math.min(Math.max(l.p, G.lo), G.hi)) - y); if (d < bd) { bd = d; best = i; } }); return best; };
   let drag = null;
-  svg.onmousedown = ev => { if (ev.button !== 0) return; const y = vy(ev); drag = {i: near(y), y0: y, moved: false}; ev.preventDefault(); };
+  svg.onmousedown = ev => { if (ev.button !== 0) return; const y = vy(ev); drag = {i: near(y), y0: y, moved: false}; S.levelDrag = true; ev.preventDefault(); };
   svg.onmousemove = ev => {
     if (!drag || drag.i < 0) return; const y = vy(ev); if (Math.abs(y - drag.y0) > 3) drag.moved = true;
     if (drag.moved) { S.userLevels[s][drag.i].p = G.P(y); const ln = svg.querySelector(`line.ul[data-i="${drag.i}"]`); if (ln) { ln.setAttribute('y1', y); ln.setAttribute('y2', y); ln.setAttribute('stroke', levelColor(G.P(y), G.cs[G.cs.length - 1].c)); } }
   };
   svg.onmouseup = ev => {
-    if (!drag) return; const d = drag; drag = null; const y = vy(ev);
+    if (!drag) return; const d = drag; drag = null; S.levelDrag = false; const y = vy(ev);
     if (d.i >= 0 && d.moved) { /* moved */ }
     else if (d.i >= 0) S.userLevels[s][d.i].alert = !S.userLevels[s][d.i].alert;
     else (S.userLevels[s] = S.userLevels[s] || []).push({p: G.P(y), alert: true});
     store('userLevels', S.userLevels); S.levelState[s] = {}; drawLevelCard(s);
   };
-  svg.onmouseleave = () => { if (drag && drag.moved) { store('userLevels', S.userLevels); drawLevelCard(s); } drag = null; };
+  svg.onmouseleave = () => { if (drag && drag.moved) { store('userLevels', S.userLevels); drawLevelCard(s); } drag = null; S.levelDrag = false; };
   svg.oncontextmenu = ev => { const i = near(vy(ev)); if (i >= 0) { ev.preventDefault(); S.userLevels[s].splice(i, 1); store('userLevels', S.userLevels); drawLevelCard(s); } };
 }
 
@@ -1520,6 +1560,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   loadLive(); setInterval(loadLive, CONFIG.LIVE_QUOTES_SEC * 1000);
   setInterval(loadMacroStrip, CONFIG.MACRO_STRIP_SEC * 1000);
   setInterval(loadLevels, CONFIG.LEVELS_REFRESH_SEC * 1000);
+  setInterval(loadLevelsLive, CONFIG.LEVELS_LIVE_SEC * 1000);
   // If the chosen live source wasn't ready yet, switch over as soon as it is; if it stops, fall back to Yahoo
   setInterval(async () => {
     if (!isLive(S.pref)) return;
