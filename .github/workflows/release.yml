@@ -54,6 +54,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: app/dist/*.exe
+          body_path: .github/release-notes.md
 
       - name: Keep installer as a build artifact
         uses: actions/upload-artifact@v4
