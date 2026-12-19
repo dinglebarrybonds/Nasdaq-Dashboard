@@ -144,6 +144,13 @@ ul.mb-pts{margin:3px 0 0 16px;padding:0} ul.mb-pts li{margin:1px 0}
 /* toast */
 #toasts{position:fixed;right:12px;bottom:12px;display:flex;flex-direction:column;gap:6px;z-index:100;max-width:420px}
 .toast{background:#1c2330;border:1px solid var(--line);border-left:4px solid var(--yellow);padding:8px 10px;border-radius:4px;box-shadow:0 4px 18px rgba(0,0,0,.4)}
+#conn{position:fixed;inset:0;z-index:190;display:none;place-items:center;background:rgba(5,8,12,.55)}
+#conn.on{display:grid}
+#conn .box{position:relative;background:#141b26;border:1px solid #35507a;border-radius:8px;padding:18px 22px;width:min(520px,calc(100vw - 32px));box-sizing:border-box;box-shadow:0 12px 48px rgba(0,0,0,.6);font-size:14px;line-height:1.5}
+#conn h3{margin:0 0 6px;font-size:18px;color:#fff}#conn p{margin:0 0 10px;color:#b8c2d0}
+#conn .row{display:flex;gap:14px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:12px 0}
+#conn .row button{flex:none;padding:7px 14px;font-size:14px}#conn .st{color:var(--dim);font-size:13px}#conn .st.ready{color:var(--green)}
+#conn .x{position:absolute;top:6px;right:8px;margin:0;padding:0;width:32px;height:32px;font-size:26px;line-height:1;background:none;border:0;color:#c3ccd9;cursor:pointer}
 #evpop{position:fixed;inset:0;z-index:200;display:none;place-items:center;background:rgba(5,8,12,.55)}
 #evpop.on{display:grid}
 #evpop .box{position:relative;background:#141b26;border:1px solid #35507a;border-top:4px solid var(--yellow);border-radius:8px;padding:18px 22px;min-width:340px;max-width:560px;box-shadow:0 12px 48px rgba(0,0,0,.6)}
@@ -170,9 +177,11 @@ ul.mb-pts{margin:3px 0 0 16px;padding:0} ul.mb-pts li{margin:1px 0}
   <label title="Pop up in the middle of the screen 1 minute before each event in today's economic calendar"><input type="checkbox" id="evAlerts"> event pop-ups</label>
   <label title="Show a pop-up for every new intraday alert"><input type="checkbox" id="popAlerts"> pop up alerts</label>
   <select id="sourceSel" title="Where the price data comes from">
-    <option value="webull">Source: Webull (real-time, needs webull-proxy)</option>
-    <option value="yahoo">Source: Yahoo, all delayed (no login, any computer)</option>
+    <option value="yahoo">Yahoo (delayed, no login)</option>
+    <option value="webull">Webull (live)</option>
+    <option value="schwab">Schwab (live)</option>
   </select>
+  <button id="connectBtn" title="Connect your own Webull or Schwab account for live prices">Connect live data</button>
   <button id="refreshBtn" title="Reload all data now">Refresh</button>
   <a href="morning-brief-dashboard.html" target="_blank" title="Open the morning brief full-screen in a new tab" style="border:1px solid var(--line);border-radius:3px;padding:3px 8px">Full brief ↗</a>
   <div id="mstrip" class="mstrip"><span class="d">VIX · 10Y · DXY loading…</span></div>
@@ -180,6 +189,12 @@ ul.mb-pts{margin:3px 0 0 16px;padding:0} ul.mb-pts li{margin:1px 0}
 <div id="sectionsBar"><span class="lbl">SECTIONS</span></div>
 <main id="main"></main>
 <div id="evpop" role="alertdialog" aria-modal="true" aria-labelledby="evpopWhen"><div class="box"><button type="button" id="evpopX" class="x" title="Close" aria-label="Close">×</button><div class="when" id="evpopWhen"></div><div class="cd" id="evpopCd"></div><div id="evpopList"></div><button type="button" id="evpopOk">Dismiss (Esc)</button></div></div>
+<div id="conn" role="dialog" aria-modal="true" aria-labelledby="connT"><div class="box"><button type="button" id="connX" class="x" title="Close" aria-label="Close">×</button>
+  <h3 id="connT">Connect live data</h3>
+  <p>The dashboard works right away with Yahoo prices, about 10-15 minutes delayed. For live prices, connect your own brokerage account. Your keys stay on this computer.</p>
+  <div class="row"><div><b>Webull</b><div class="st" id="conn-webull">Checking…</div></div><button type="button" data-src="webull">Set up</button></div>
+  <div class="row"><div><b>Charles Schwab</b><div class="st" id="conn-schwab">Checking…</div></div><button type="button" data-src="schwab">Set up</button></div>
+</div></div>
 <div id="toasts"></div>
 
 <script>
@@ -193,17 +208,18 @@ const CONFIG = {
   FETCH_CONCURRENCY: 6,      // how many requests to send to the proxy at once
   DAILY_REFRESH_MIN: 15,     // reload daily data every N minutes
   MACRO_STRIP_SEC: 60,       // VIX / 10-year yield / DXY strip under the header (always from the Yahoo proxy, delayed)
-  LIVE_QUOTES_SEC: 30,       // Webull only: live prices (incl. pre-market / after-hours) for breadth, leaders/laggards, heat map
+  LIVE_QUOTES_SEC: 30,       // Webull and Schwab: live prices (incl. pre-market / after-hours) for breadth, leaders/laggards, heat map
 
   YAHOO_PROXY: 'http://localhost:3002/api',   // the local Yahoo proxy (yahoo-proxy/start-yahoo.bat)
   WEBULL_PROXY: 'http://localhost:3001/api',  // the local Webull proxy (webull-proxy/start-webull.bat)
+  SCHWAB_PROXY: 'http://localhost:3003/api',  // the local Schwab proxy (schwab-proxy/start-schwab.bat)
 
   // Intraday
   INTRA_TF_MIN: 2,           // candle size in minutes
   INTRA_BARS: 400,           // candles loaded (enough for a 200 SMA across the chart)
   INTRA_CHART_BARS: 120,     // candles drawn on each chart
   INTRA_TOP_N: 20,           // top stocks by weight that get an intraday chart
-  INTRA_REFRESH_BY_SOURCE: {webull: 20, yahoo: 60, mock: 60},   // seconds between intraday refreshes
+  INTRA_REFRESH_BY_SOURCE: {webull: 20, schwab: 30, yahoo: 60, mock: 60},   // seconds between intraday refreshes
   VWAP_BAND_PCT: 0.1,        // price must be this % beyond VWAP to count as a cross
   LEVEL_BAND_PCT: 0.1,       // price must be this % beyond a key level to count as a cross
 
@@ -396,7 +412,8 @@ async function fetchJSON(url, ms = 45000) {
   finally { clearTimeout(t); }
 }
 async function pool(items, n, fn) { let i = 0; const run = async () => { while (i < items.length) { const k = i++; await fn(items[k], k); } }; await Promise.all(Array.from({length: Math.min(n, items.length)}, run)); }
-const proxyBase = src => src === 'webull' ? CONFIG.WEBULL_PROXY : CONFIG.YAHOO_PROXY;
+const proxyBase = src => src === 'webull' ? CONFIG.WEBULL_PROXY : src === 'schwab' ? CONFIG.SCHWAB_PROXY : CONFIG.YAHOO_PROXY;
+const LIVE_SRC = {webull: 'Webull', schwab: 'Schwab'}, isLive = src => src in LIVE_SRC;   // sources with live quotes
 const api = path => proxyBase(S.source === 'mock' ? 'yahoo' : S.source) + path;
 const enc = s => encodeURIComponent(s);
 
@@ -521,28 +538,56 @@ async function setBadge() {
   $('#sourceSel').value = S.source === 'mock' ? S.pref : S.source;
   if (S.source === 'mock') { b.className = 'badge mock'; b.textContent = 'MOCK DATA'; b.title = 'No data proxy is running: these numbers are made up.'; return; }
   if (S.source === 'yahoo') { b.className = 'badge live'; b.textContent = 'YAHOO · LIVE (DELAYED)'; b.title = 'Yahoo Finance data, about 10-15 minutes delayed.'; return; }
-  b.className = 'badge live'; b.textContent = 'WEBULL · REAL-TIME';
+  const nm = LIVE_SRC[S.source];
+  b.className = 'badge live'; b.textContent = nm.toUpperCase() + ' · REAL-TIME';
   try {
     const h = await fetchJSON(api('/health'), 4000), fb = Object.keys(h.fallback || {});
     if (h.environment === 'sandbox') b.textContent = 'WEBULL SANDBOX · DELAYED';
+    if (h.delayed) b.textContent = nm.toUpperCase() + ' · DELAYED';
     if (fb.length) b.textContent += ` · ${fb.length} via Yahoo`;
-    b.title = (fb.length ? 'These symbols are coming from Yahoo (delayed) because Webull could not serve them: ' + fb.join(', ') + '. Details: http://localhost:3001/api/health. ' : 'All symbols from Webull. ') + 'DX and VIX always come from Yahoo.';
+    b.title = (h.delayed ? `${nm} is sending delayed quotes. Check the market data agreements in your ${nm} account. ` : '')
+      + (fb.length ? `These symbols are coming from Yahoo (delayed) because ${nm} could not serve them: ${fb.join(', ')}. ` : '')
+      + (S.source === 'schwab' ? 'Live prices and intraday candles from Schwab. Daily closes, futures, DX and the VIX strip from Yahoo.' : 'DX and VIX always come from Yahoo.');
+    if (h.loginEnds) { b.title += ' Schwab sign-in lasts until ' + new Date(h.loginEnds).toLocaleString('en-US', {weekday: 'short', hour: 'numeric', minute: '2-digit'}) + '.'; }
+    if (h.loginEnds && h.loginEnds - Date.now() < 864e5 && !S.loginWarned) { S.loginWarned = true; toast('Your weekly Schwab sign-in ends within a day. Click "Connect live data" to renew it.', '', 15000); }
   } catch (e) {}
 }
-const PROXY_HELP = {webull: 'Start the Webull proxy: double-click webull-proxy/start-webull.bat', yahoo: 'Start the Yahoo proxy: double-click yahoo-proxy/start-yahoo.bat'};
+// what a live source says about itself: {state: 'ready' | 'setup' | 'login' | 'connecting' | 'error' | 'off', message}
+async function connState(src) {
+  try { const h = await fetchJSON(proxyBase(src) + '/health', 4000); return {state: h.state || (h.ok ? 'ready' : 'error'), message: h.message || ''}; }
+  catch (e) { return {state: 'off', message: window.nqUpdate ? `The ${LIVE_SRC[src]} helper is not running. Close and reopen the app, and install the newest version if this stays.` : `Start ${src}-proxy/start-${src}.bat first.`}; }
+}
 async function proxyUpFor(src) { try { const j = await fetchJSON(proxyBase(src) + '/health', 4000); return !!j.ok; } catch (e) { return false; } }
 async function proxyUp() { return proxyUpFor(S.source === 'mock' ? 'yahoo' : S.source); }
 
 async function pickSource() {
-  const order = S.pref === 'webull' ? ['webull', 'yahoo'] : ['yahoo'];
-  for (const s of order) {
-    if (await proxyUpFor(s)) {
-      if (s !== S.pref && S.source !== s) toast(`${PROXY_HELP[S.pref]}. Using Yahoo (delayed) for now.`, 'err', 15000);
-      return s;
-    }
+  // Yahoo is the default. Someone who connected a live source but never used the list gets that source.
+  if (!load('source', '')) for (const s of Object.keys(LIVE_SRC)) if (await proxyUpFor(s)) { S.pref = s; break; }
+  if (isLive(S.pref) && await proxyUpFor(S.pref)) return S.pref;
+  if (await proxyUpFor('yahoo')) {
+    if (isLive(S.pref) && S.source !== 'yahoo') { const c = await connState(S.pref); toast(`Using Yahoo (delayed) for now. ${c.message}`, 'err', 15000); }
+    return 'yahoo';
   }
-  toast(PROXY_HELP[S.pref], 'err', 15000);
+  toast('Start the Yahoo proxy: double-click yahoo-proxy/start-yahoo.bat', 'err', 15000);
   return 'mock';
+}
+
+/* ---------- Connect live data ---------- */
+let connTimer = null, connWant = null;   // connWant: the source picked in the list that still needs connecting
+async function drawConn() {
+  await Promise.all(Object.keys(LIVE_SRC).map(async s => {
+    const c = await connState(s), e = $('#conn-' + s);
+    e.textContent = c.message || c.state; e.className = 'st ' + c.state;
+    document.querySelector(`#conn [data-src=${s}]`).textContent = {ready: 'Manage', login: 'Sign in', setup: 'Set up'}[c.state] || 'Open';
+    if (c.state === 'ready' && connWant === s && $('#conn').classList.contains('on')) { closeConn(); useSource(s); toast(`${LIVE_SRC[s]} is connected: live prices are on.`, 'up', 8000); }
+  }));
+}
+function openConn(want) { connWant = want || null; $('#conn').classList.add('on'); $('#connX').focus(); drawConn(); clearInterval(connTimer); connTimer = setInterval(drawConn, 3000); }
+function closeConn() { clearInterval(connTimer); connWant = null; $('#conn').classList.remove('on'); $('#sourceSel').value = S.source === 'mock' ? S.pref : S.source; }
+function useSource(src) { S.pref = src; store('source', src); S.live = null; refreshAll(); }
+async function chooseSource(src) {
+  if (!isLive(src) || await proxyUpFor(src)) return useSource(src);
+  openConn(src);   // not connected yet: keep the current prices and show how to connect
 }
 
 async function loadDaily() {
@@ -690,7 +735,7 @@ function heatColor(c) {
   return c >= 0 ? `rgb(${Math.round(20 + 0 * t)},${Math.round(60 + 110 * t)},${Math.round(45 + 30 * t)})` : `rgb(${Math.round(70 + 150 * t)},${Math.round(40 - 10 * t)},${Math.round(45 - 10 * t)})`;
 }
 /* Advancers / decliners columns (above the heat map), sortable by market cap or % move */
-function capOf(sym) {   // $B: live from Webull when available, else the morning brief's; otherwise null
+function capOf(sym) {   // $B: live from Webull when available (Schwab: from the brief), else the morning brief's; otherwise null
   const q = S.live && S.live.quotes && S.live.quotes[sym];
   if (q && q.mcap) return q.mcap / 1e9;
   const it = S.brief && S.brief.caps && S.brief.caps.items && S.brief.caps.items.find(c => c[0] === sym);
@@ -727,7 +772,7 @@ function adColumnsHTML(list) {
   return `<div class="adsort">Sort by <button data-k="cap" class="${st.k === 'cap' ? 'on' : ''}">Market cap</button><button data-k="move" class="${st.k === 'move' ? 'on' : ''}">% move</button><span style="margin-left:8px">or click any column header · click again to reverse</span></div>
     <div class="adcols">${col('ADVANCERS', adv, 'g')}${col('DECLINERS', dec, 'r')}</div>`;
 }
-/* ---------- live prices (Webull) on top of the daily closes ---------- */
+/* ---------- live prices (Webull, Schwab) on top of the daily closes ---------- */
 function etSession(d = new Date()) {
   const p = new Intl.DateTimeFormat('en-US', {timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23'}).formatToParts(d);
   const g = k => p.find(x => x.type === k)?.value, wd = g('weekday'), m = +g('hour') * 60 + +g('minute');
@@ -735,7 +780,7 @@ function etSession(d = new Date()) {
   return m < 240 ? 'closed' : m < 570 ? 'pre-market' : m < 960 ? 'open' : m < 1200 ? 'after-hours' : 'closed';
 }
 function liveLabel() {
-  if (!S.live || S.source !== 'webull') return '';
+  if (!S.live || !isLive(S.source)) return '';
   const s = etSession(), t = new Date(S.live.asof).toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit', second: '2-digit'});
   return s === 'closed' ? '' : `LIVE ${s === 'open' ? '' : '(' + s + ' vs last close) '}${t} · `;
 }
@@ -757,7 +802,7 @@ function applyLive() {
 }
 let liveBusy = false;
 async function loadLive() {
-  if (S.source !== 'webull' || liveBusy || !Object.keys(S.dailyBase).length || etSession() === 'closed') return;
+  if (!isLive(S.source) || liveBusy || !Object.keys(S.dailyBase).length || etSession() === 'closed') return;
   liveBusy = true;
   try {
     const j = await fetchJSON(api('/quotes?symbols=' + STOCKS.map(enc).join(',')), 20000);
@@ -1242,7 +1287,7 @@ function renderBrief() {
   if (!B) { body('brief').innerHTML = `<div class="empty">${esc(S.briefErr || 'Loading the morning brief…')}</div>`; return; }
   const fresh = B.date === etDate();
   $('#sec-brief h2').textContent = 'MORNING BRIEF · ' + String(B.label || B.date || '').toUpperCase();
-  ext('brief', `<span class="mb-asof ${fresh ? 'fresh' : ''}" title="Green = today's brief. Updates weekdays at 5:30 AM (before data), 8:35 AM (8:30 releases), 9:46 AM (9:45 releases and the open), 10:01 AM (10:00 releases) and 11:31 AM (midday). All times ET.">${esc(B.asof || '')}</span>`
+  ext('brief', `<span class="mb-asof ${fresh ? 'fresh' : ''}" title="Green = today's brief. Updates weekdays at 5:30 AM (before data), 8:35 AM (8:30 releases), 9:46 AM (9:45 releases and the open), 10:01 AM (10:00 releases) and 11:31 AM (midday); Saturday and Sunday at 5:00 AM and 6:01 PM. All times ET.">${esc(B.asof || '')}</span>`
     + (fresh ? '' : ' <span class="r" style="font-weight:700">not today\'s brief</span>')
     + (S.briefSrc === 'local' ? ' <span class="r" style="font-weight:700">GitHub unavailable: showing local copy</span>' : ''));
   status('brief', `checked ${new Date(S.briefChecked).toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'})} · rechecks every ${CONFIG.BRIEF_REFRESH_MIN} min`);
@@ -1278,13 +1323,15 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('#evAlerts').onchange = e => { store('evAlerts', e.target.checked); if (!e.target.checked) hideEventPop(); };
   $('#evpopOk').onclick = hideEventPop; $('#evpopX').onclick = hideEventPop;
   $('#evpop').onclick = e => { if (e.target.id === 'evpop') hideEventPop(); };
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') hideEventPop(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { hideEventPop(); if ($('#conn').classList.contains('on')) closeConn(); } });
   setInterval(checkEventPops, 5000);
   $('#popAlerts').checked = load('popAlerts', false);
   $('#popAlerts').onchange = e => store('popAlerts', e.target.checked);
   $('#refreshBtn').onclick = () => refreshAll();
   $('#sourceSel').value = S.pref;
-  $('#sourceSel').onchange = e => { S.pref = e.target.value; store('source', S.pref); refreshAll(); };
+  $('#sourceSel').onchange = e => chooseSource(e.target.value);
+  $('#connectBtn').onclick = () => openConn(); $('#connX').onclick = closeConn;
+  $('#conn').onclick = e => { const s = e.target.dataset.src; if (s) { connWant = s; window.open(proxyBase(s).replace('/api', '/connect'), '_blank'); } else if (e.target.id === 'conn') closeConn(); };
   loadAlerts();
   buildSections();
   SECTIONS.forEach(s => { if (isOn(s.id) && s.id !== 'levels') renderSection(s.id); });
@@ -1296,8 +1343,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   loadLive(); setInterval(loadLive, CONFIG.LIVE_QUOTES_SEC * 1000);
   setInterval(loadMacroStrip, CONFIG.MACRO_STRIP_SEC * 1000);
   setInterval(loadLevels, CONFIG.LEVELS_REFRESH_SEC * 1000);
-  // If Webull is the chosen source but its proxy wasn't up yet, switch over as soon as it answers
-  setInterval(async () => { if (S.pref === 'webull' && S.source !== 'webull' && await proxyUpFor('webull')) { toast('Webull proxy is up: switching to real-time data.', 'up', 6000); refreshAll(); } }, 30e3);
+  // If the chosen live source wasn't ready yet, switch over as soon as it is; if it stops, fall back to Yahoo
+  setInterval(async () => {
+    if (!isLive(S.pref)) return;
+    const up = await proxyUpFor(S.pref);
+    if (up && S.source !== S.pref) { toast(`${LIVE_SRC[S.pref]} is ready: switching to live data.`, 'up', 6000); refreshAll(); }
+    else if (!up && S.source === S.pref) refreshAll();
+  }, 30e3);
   setInterval(() => { if (load('alerts', {}).day && load('alerts', {}).day !== etDate()) { S.alerts = []; saveAlerts(); renderLatest(); if (isOn('alerts')) renderAlerts(); } }, 60e3);
 });
 </script>

@@ -4,23 +4,19 @@ WEBULL PROXY - real-time data for the dashboard
 Gets prices from your Webull OpenAPI account and hands them to the dashboard,
 the same way the Yahoo proxy does. Runs on http://localhost:3001
 
-FIRST-TIME SETUP
-  1. Double-click start-webull.bat. Notepad opens config.json.
-  2. Replace PUT_YOUR_APP_KEY_HERE and PUT_YOUR_APP_SECRET_HERE with your
-     Webull App Key and App Secret (from developer.webull.com). Keep the quotes.
-  3. Save, close Notepad, and double-click start-webull.bat again.
-  4. If your Webull account uses 2-step verification, the Webull app on your
-     phone asks you to approve the connection. Approve it.
+TO CONNECT
+  In the dashboard pick "Webull (live)" in the source list, or open
+  http://localhost:3001/connect, and follow the steps on the page.
+  If your Webull account uses 2-step verification, approve the request in the
+  Webull app on your phone within 5 minutes.
 
-  NEVER paste your keys into a chat (including with Claude) and never share
-  config.json. It stays on this computer only.
-
-  "environment": "production" uses the real API. Use "sandbox" for a test key.
+  NEVER paste your keys into a chat and never share them. They are saved on
+  this computer only, in the ".nq-dashboard" folder of your user folder (or the
+  app's own data folder), encrypted on Windows. An older config.json in this
+  folder still works.
 
 EVERY DAY
-  Start Dashboard.bat starts this automatically if config.json exists.
-  Leave the "Webull proxy" window open. In the dashboard pick
-  "Source: Webull (real-time)".
+  The desktop app starts this for you. From source, Start Dashboard.bat does.
 
 WHAT COMES FROM WHERE
   - Stocks: Webull (needs the Nasdaq Basic OpenAPI subscription for real-time).

@@ -1,7 +1,7 @@
 // NQ Dashboard desktop app (shared version).
-// Starts the Yahoo proxy in the background with the Python that ships inside the app,
+// Starts the Yahoo, Webull and Schwab proxies in the background with the Python inside the app,
 // opens the dashboard in its own window, keeps the dashboard pages up to date from GitHub,
-// and stops the proxy it started on exit.
+// and stops the proxies it started on exit.
 //
 // Two ways to run it:
 //  - Installed (from the GitHub Release): everything it needs is in the install folder.
@@ -26,9 +26,9 @@ const LOG_DIR = () => (PACKED ? path.join(app.getPath('userData'), 'logs') : pat
 
 const PROXIES = [
   { name: 'Yahoo proxy', dir: path.join(BUNDLED, 'yahoo-proxy'), port: 3002 },
-  // Webull only when running from source and the user has made webull-proxy/config.json
-  ...(PACKED ? [] : [{ name: 'Webull proxy', dir: path.join(BUNDLED, 'webull-proxy'), port: 3001,
-    enabled: () => fs.existsSync(path.join(BUNDLED, 'webull-proxy', 'config.json')) }]),
+  // These two wait quietly until the user connects an account on their setup page
+  { name: 'Webull proxy', dir: path.join(BUNDLED, 'webull-proxy'), port: 3001 },
+  { name: 'Schwab proxy', dir: path.join(BUNDLED, 'schwab-proxy'), port: 3003 },
 ];
 
 let win = null;
@@ -106,7 +106,7 @@ function startProxy(p, py, attempt = 1) {
   const log = fs.createWriteStream(path.join(LOG_DIR(), p.name.split(' ')[0].toLowerCase() + '.log'), { flags: 'a' });
   log.write(`\n===== ${new Date().toLocaleString()} starting ${p.name} (attempt ${attempt}) =====\n`);
   const child = spawn(py.cmd, [...py.pre, '-u', 'server.py'], {
-    cwd: p.dir, windowsHide: true, env: { ...process.env, PYTHONIOENCODING: 'utf-8' },
+    cwd: p.dir, windowsHide: true, env: { ...process.env, PYTHONIOENCODING: 'utf-8', ...(PACKED ? { NQ_DATA_DIR: path.join(app.getPath('userData'), 'accounts') } : {}) },
   });
   child.stdout.pipe(log, { end: false });
   child.stderr.pipe(log, { end: false });

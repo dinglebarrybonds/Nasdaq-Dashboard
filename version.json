@@ -1,12 +1,12 @@
 {
-  "version": "2026.12.19-1",
-  "notes": "First release.",
-  "min_app": "1.0.0",
+  "version": "2026.12.19-3",
+  "notes": "Connect your own Webull or Schwab account for live prices; weekend briefs",
+  "min_app": "1.1.0",
   "files": [
     "ndx-breadth-dashboard.html",
     "morning-brief-dashboard.html",
     "morning-brief.js",
     "dashboard.ico"
   ],
-  "hash": "8e7b572017317ecf"
+  "hash": "e1665a8f9de885c5"
 }

@@ -12,7 +12,10 @@ Data comes from the official Webull OpenAPI (webull-openapi-python-sdk).
 Any symbol Webull can't serve (no subscription, DX, VIX, errors) automatically
 falls back to Yahoo, and every answer says which source it came from.
 
-Your App Key / App Secret live ONLY in config.json in this folder.
+Setup page: http://localhost:3001/connect  (type your App Key / App Secret there)
+
+Your keys stay on this computer, encrypted for your Windows user (see yahoo-proxy/connect_common.py).
+An older config.json in this folder still works.
 """
 import json
 import logging
@@ -26,9 +29,9 @@ from datetime import datetime, timezone, date, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-os.chdir(HERE)  # the SDK writes its log file into the current folder
 sys.path.insert(0, os.path.join(HERE, "..", "yahoo-proxy"))
 import server as yahoo  # noqa: E402  (reuse Yahoo fetchers, ET helpers, levels, news, sentiment)
+import connect_common as cc  # noqa: E402
 
 PORT = int(os.environ.get("WEBULL_PROXY_PORT", "3001"))   # override only for testing
 CONFIG_PATH = os.path.join(HERE, "config.json")
@@ -46,46 +49,117 @@ def log(msg):
 
 # ---------------- config + client ----------------
 def load_config():
-    if not os.path.exists(CONFIG_PATH):
-        log("No config.json yet. Copy config.example.json to config.json and type in your App Key and App Secret.")
-        sys.exit(1)
-    with open(CONFIG_PATH, "r", encoding="utf-8") as f:
-        cfg = json.load(f)
-    if not cfg.get("app_key") or "PUT_YOUR" in cfg.get("app_key", "") or not cfg.get("app_secret") or "PUT_YOUR" in cfg.get("app_secret", ""):
-        log("config.json still has placeholder keys. Open it in Notepad and type your App Key and App Secret.")
-        sys.exit(1)
-    return cfg
+    """Keys typed on the Connect page, or the older config.json; {} when not set up."""
+    cfg = cc.load_secret("webull")
+    if cfg.get("app_key") or cfg.get("disconnected"):
+        return cfg
+    try:
+        with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+            old = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    ok = all(old.get(k) and "PUT_YOUR" not in old[k] for k in ("app_key", "app_secret"))
+    return old if ok else {}
 
 
-CFG = load_config()
-ENV = CFG.get("environment", "production").lower()
-HOST = "api.sandbox.webull.com" if ENV == "sandbox" else "api.webull.com"
+ENV = "production"
+DC = None                       # the Webull client, once connected
+CONN = {"state": "setup", "message": "Webull is not connected yet."}
+_gen = 0                        # goes up with every connect / disconnect, so an old attempt can't win
+_conn_lock = threading.Lock()
+TOKEN_DIR = os.path.join(cc.DATA_DIR, "webull-token")
 
-try:
-    from webull.core.client import ApiClient
-    from webull.data.data_client import DataClient
-except ImportError:
-    log("The Webull SDK isn't installed. Run:  py -m pip install webull-openapi-python-sdk")
-    sys.exit(1)
 
-log(f"Connecting to Webull ({ENV}: {HOST}) ...")
-log("If your Webull account uses 2-step verification, approve the request in the Webull app on your phone now.")
-_api = ApiClient(CFG["app_key"], CFG["app_secret"], "us")
-_api.add_endpoint("us", HOST)
-# Silence the SDK's own logging: on errors it dumps whole requests (including your
-# App Key header) to the screen and to a log file. This proxy prints its own short lines.
-_api._stream_logger_set = True
-_api._file_logger_set = True
-_wl = logging.getLogger("webull")
-_wl.handlers[:] = [logging.NullHandler()]
-_wl.propagate = False
-_wl.setLevel(logging.CRITICAL)
-DC = DataClient(_api)
-try:
-    os.remove(os.path.join(HERE, "webull_data_sdk.log"))   # left over from earlier runs
-except OSError:
-    pass
-log("Webull client ready.")
+def connect(cfg):
+    """Connect in the background; CONN tells the page and the dashboard how it is going."""
+    global _gen, DC
+    with _conn_lock:
+        _gen += 1
+        gen, DC = _gen, None
+        if not cfg.get("app_key"):
+            CONN.update(state="setup", message="Webull is not connected yet.")
+            return
+        CONN.update(state="connecting", message="Connecting. If the Webull app on your phone asks, approve it within 5 minutes: "
+                                                "Menu, Messages, OpenAPI Notifications, Check Now.")
+    threading.Thread(target=_connect, args=(dict(cfg), gen), daemon=True).start()
+
+
+def _connect(cfg, gen):
+    global DC, ENV
+    env = str(cfg.get("environment", "production")).lower()
+    client, state, msg = None, "error", ""
+    try:
+        from webull.core.client import ApiClient
+        from webull.data.data_client import DataClient
+        api = ApiClient(cfg["app_key"], cfg["app_secret"], "us")
+        api.add_endpoint("us", "api.sandbox.webull.com" if env == "sandbox" else "api.webull.com")
+        api.set_token_dir(TOKEN_DIR)
+        # Silence the SDK's own logging: on errors it dumps whole requests (including your
+        # App Key header) to the screen and to a log file. This proxy prints its own short lines.
+        api._stream_logger_set = True
+        api._file_logger_set = True
+        wl = logging.getLogger("webull")
+        wl.handlers[:] = [logging.NullHandler()]
+        wl.propagate = False
+        wl.setLevel(logging.CRITICAL)
+        client = DataClient(api)
+        state, msg = "ready", "Connected" + (" to the Webull sandbox (test data)." if env == "sandbox" else ".")
+    except ImportError:
+        msg = "The Webull add-on is missing. Run webull-proxy/start-webull.bat once; it installs it."
+    except Exception as e:
+        why = str(e)
+        for k in (cfg["app_key"], cfg["app_secret"]):
+            why = why.replace(k, "***")
+        msg = "Webull did not connect. Check the keys, and approve the request in the Webull app if it asks. Webull said: " + why[:200]
+    with _conn_lock:
+        if gen != _gen:
+            return
+        DC, ENV = client, env
+        CONN.update(state=state, message=msg)
+    log("Webull: " + msg)
+
+
+def save_keys(d):
+    key, sec = str(d.get("app_key", "")).strip(), str(d.get("app_secret", "")).strip()
+    if len(key) < 8 or len(sec) < 8 or " " in key + sec:
+        raise ValueError("Paste the full App Key and App Secret.")
+    cfg = {"app_key": key, "app_secret": sec, "environment": "sandbox" if d.get("environment") == "sandbox" else "production"}
+    cc.save_secret("webull", cfg)
+    drop_token()
+    connect(cfg)
+
+
+def drop_token():
+    try:
+        os.remove(os.path.join(TOKEN_DIR, "token.txt"))
+    except OSError:
+        pass
+
+
+def forget():
+    cc.save_secret("webull", {"disconnected": True})   # also stops an older config.json from being used
+    drop_token()
+    connect({})
+
+
+BODY = """
+<div class="card" id="steps"><h2>1. Get your Webull key (one time)</h2><ol>
+<li>You need an open Webull brokerage account. Log in at <a href="https://www.webull.com/" target="_blank" rel="noopener">webull.com</a>, click your picture at the top right, then <b>Developer Console</b>.</li>
+<li>Go to <b>Access Credentials</b>, then <b>API Keys</b>, and click <b>Apply for API Service</b>. Webull says approval takes 1 to 2 business days at the earliest.</li>
+<li>When approved, click <b>Register an API Application</b>, fill in the form, then click <b>Generate Key</b>. The App Key and App Secret are shown only once, so copy them right away.</li>
+<li>Live prices also need a market data subscription for OpenAPI: log in at <a href="https://www.webullapp.com/quote" target="_blank" rel="noopener">webullapp.com/quote</a>, click your picture, then <b>Advanced Quotes</b>. Check the price there. A quotes subscription bought in the phone app does not count for this.</li></ol></div>
+<div class="card" id="keys"><h2>2. Enter your key</h2>
+<label for="k">App Key</label><input id="k" type="password" autocomplete="off" spellcheck="false">
+<label for="s">App Secret</label><input id="s" type="password" autocomplete="off" spellcheck="false">
+<label for="env">Key type</label><select id="env"><option value="production">Normal (live data)</option><option value="sandbox">Sandbox / paper trading (test data)</option></select>
+<button id="save">Connect</button></div>
+<div class="card" id="again" hidden><button id="retry" style="margin-top:0">Try again with the saved key</button></div>
+"""
+SCRIPT = """
+function show(j){const s=j.state;$('#steps').hidden=s!=='setup';$('#keys').hidden=s==='ready'||s==='connecting';$('#again').hidden=s!=='error'}
+$('#save').onclick=e=>act(e.target,async()=>{await post('/connect/save',{app_key:$('#k').value,app_secret:$('#s').value,environment:$('#env').value});$('#k').value=$('#s').value=''});
+$('#retry').onclick=e=>act(e.target,()=>post('/connect/retry'));
+"""
 
 
 # ---------------- rate limit (Webull: 300 requests / 60 s per endpoint) ----------------
@@ -440,15 +514,21 @@ class Handler(BaseHTTPRequestHandler):
         q = lambda k, d: (qs.get(k) or [d])[0]
         parts = [p for p in u.path.split("/") if p]
         t0 = time.time()
+        if u.path == "/connect":
+            if not cc.host_ok(self, PORT):
+                return cc.send(self, 403, {"error": "wrong address"})
+            return cc.send(self, 200, cc.page("Connect Webull", BODY, SCRIPT), "text/html")
         try:
             if parts[:1] != ["api"] or len(parts) < 2:
                 return self.send_json(404, {"error": "not found"})
             ep = parts[1]
             sym = urllib.parse.unquote("/".join(parts[2:])).strip().upper() if len(parts) > 2 else ""
             if ep == "health":
-                out = {"ok": True, "source": "webull", "environment": ENV,
+                out = {"ok": CONN["state"] == "ready", "source": "webull", "environment": ENV, **CONN,
                        "contracts": {k: v[0] for k, v in _contract.items()},
-                       "fallback": FALLBACK}
+                       "fallback": dict(FALLBACK)}
+            elif DC is None and ep in ("history", "intraday", "hourly", "quotes"):
+                return self.send_json(503, {"error": CONN["message"]})
             elif ep == "history":
                 out = get_history(sym, int(q("bars", "300")))
             elif ep == "intraday":
@@ -471,6 +551,26 @@ class Handler(BaseHTTPRequestHandler):
             log(f"FAILED {u.path}: {e}")
             self.send_json(502, {"error": str(e)})
 
+    def do_POST(self):
+        if not cc.post_ok(self, PORT):
+            return cc.send(self, 403, {"error": "refused"})
+        try:
+            d = cc.read_json(self)
+            if self.path == "/connect/save":
+                save_keys(d)
+            elif self.path == "/connect/retry":
+                connect(load_config())
+            elif self.path == "/connect/forget":
+                forget()
+            else:
+                return cc.send(self, 404, {"error": "not found"})
+            cc.send(self, 200, {"ok": True})
+        except ValueError as e:
+            cc.send(self, 400, {"error": str(e)})
+        except Exception as e:
+            log(f"connect failed: {type(e).__name__}")
+            cc.send(self, 500, {"error": "Could not save the keys on this computer."})
+
 
 def main():
     # Windows lets two programs share a port silently, so an old copy would keep answering.
@@ -481,7 +581,12 @@ def main():
     except OSError:
         log(f"Webull proxy is ALREADY RUNNING on port {PORT} (another window). Close the other window first, then run this again.")
         sys.exit(1)
-    log(f"Webull proxy running on http://localhost:{PORT}  (Ctrl+C to stop)")
+    log(f"Webull proxy running on http://localhost:{PORT}  (setup page: http://localhost:{PORT}/connect)")
+    cfg = load_config()
+    connect(cfg)
+    if "--open" in sys.argv and not cfg.get("app_key"):
+        import webbrowser
+        webbrowser.open(f"http://localhost:{PORT}/connect")
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

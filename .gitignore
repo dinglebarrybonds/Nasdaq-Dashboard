@@ -13,3 +13,5 @@ sentiment-history.json
 app/node_modules/
 app/dist/
 build/
+*.dat
+token.txt
