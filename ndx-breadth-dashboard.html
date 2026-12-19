@@ -193,7 +193,7 @@ header #nqUpd span{flex:1}
 <body>
 <header>
   <h1>Nasdaq-Dashboard</h1>
-  <span id="credit" title="Date of the latest dashboard update">Made by Dinglebarrybonds · updated <span id="updated">Dec 19, 2026</span> <span id="ver" data-build="40"></span></span>
+  <span id="credit" title="Date of the latest dashboard update">Made by Dinglebarrybonds · updated <span id="updated">Dec 19, 2026</span> <span id="ver" data-build="41"></span></span>
   <span id="srcBadge" class="badge loading">LOADING</span>
   <span id="asof"></span>
   <span id="progress"></span>
@@ -1245,7 +1245,7 @@ function renderAlerts() {
 /* =====================================================================
    Levels: charts with the user's own levels
    ===================================================================== */
-const TFS = ['1m', '5m', '15m', '30m', '1h', '4h', '1d', '1w'];
+const TFS = ['1m', '2m', '5m', '15m', '30m', '1h', '4h', '1d', '1w'];
 // One time frame for all levels charts (user choice): a click on any chart switches every chart.
 const levelTF = () => TFS.includes(S.levelsTF) ? S.levelsTF : '1h';
 async function setLevelTF(tf, first) {
@@ -1263,8 +1263,17 @@ const levelSyms = () => { const l = [...new Set([...builtIn().filter(s => !S.hid
 const removedSyms = () => builtIn().filter(s => !levelSyms().includes(s));
 const isMine = s => (S.myTickers.includes(s) || Object.values(S.swapTickers).includes(s)) && !CONFIG.LEVELS_ETFS.includes(s) && !RANKED.slice(0, CONFIG.LEVELS_TOP_N).includes(s);
 const ySym = s => s.replace('.', '-');   // share classes: BRK.B is BRK-B at Yahoo
-const candlePath = (s, tf) => `/hourly/${enc(S.source === 'yahoo' ? ySym(s) : s)}?bars=${CONFIG.LEVELS_BARS}&tf=${tf}`;
-const fetchCandles = async (s, tf) => S.source === 'mock' ? mockCandles(s) : tf === '1w' ? await weeklyCandles(s) : (await fetchJSON(api(candlePath(s, tf)))).candles;
+const candlePath = (s, tf, x = 1) => `/hourly/${enc(S.source === 'yahoo' ? ySym(s) : s)}?bars=${CONFIG.LEVELS_BARS * x}&tf=${tf}`;
+// 2-minute candles are built here from 1-minute ones, so they work with every data source and installed app version.
+const twoMinCandles = async s => {
+  const rows = (await fetchJSON(api(candlePath(s, '1m', 2)))).candles, out = [];
+  for (const r of rows) {
+    const t = Math.floor(r.t / 120e3) * 120e3, l = out[out.length - 1];
+    if (l && l.t === t) { l.h = Math.max(l.h, r.h); l.l = Math.min(l.l, r.l); l.c = r.c; l.v = (l.v || 0) + (r.v || 0); } else out.push({...r, t});
+  }
+  return out.slice(-CONFIG.LEVELS_BARS);
+};
+const fetchCandles = async (s, tf) => S.source === 'mock' ? mockCandles(s) : tf === '1w' ? await weeklyCandles(s) : tf === '2m' ? await twoMinCandles(s) : (await fetchJSON(api(candlePath(s, tf)))).candles;
 let addBusy = false;
 const cleanTicker = raw => { const s = String(raw || '').trim().toUpperCase().replace(/^\$/, '').replace(/[-\/]/g, '.'); return s === 'VIX' ? '$VIX' : s; };
 const BAD_TICKER = 'Type a US stock or ETF ticker, like COST or XLE. Futures, crypto and foreign tickers do not work here.';
@@ -1367,7 +1376,7 @@ function levelStatus(live) {
   status('levels', live ? `live · ${tm}` : isLive(S.source) && !open ? `market closed · live when it opens` : `updated ${tm} · every ${CONFIG.LEVELS_REFRESH_SEC / 60} min`);
 }
 // Live price into the last candle (charts show regular hours only, so nothing moves before 9:30 or after 4:00 ET)
-const TF_MS = {'1m': 60e3, '5m': 300e3, '15m': 900e3, '30m': 1800e3, '1h': 3600e3, '4h': 14400e3};
+const TF_MS = {'1m': 60e3, '2m': 120e3, '5m': 300e3, '15m': 900e3, '30m': 1800e3, '1h': 3600e3, '4h': 14400e3};
 const levelReload = {};
 let levelLiveBusy = false;
 function putLivePrice(s, px, at) {   // true = the chart changed
