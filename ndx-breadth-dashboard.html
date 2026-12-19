@@ -30,7 +30,8 @@ header h1{font-size:14px;letter-spacing:.06em;margin:0 8px 0 0;font-weight:700}
 .badge.live{padding:0;font-weight:400;letter-spacing:0;color:#fff}
 .badge.mock{background:#1e2430;color:#9aa4b2;border:1px solid var(--grey)}
 .badge.loading{background:var(--yellow-bg);color:var(--yellow);border:1px solid var(--yellow)}
-#credit{color:var(--dim);font-size:11px;margin-right:6px} #credit #updated{color:#b8c2d0}
+html{color-scheme:dark}
+#credit{color:var(--dim);font-size:11px;margin-right:6px} #credit #updated,#credit #ver{color:#b8c2d0}
 #asof{color:var(--dim)} #progress{color:var(--yellow)}
 select,button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:3px;padding:3px 8px;font:inherit;cursor:pointer}
 button:hover{border-color:#3a4558}
@@ -73,7 +74,7 @@ tr:hover td{background:#18202c}
 .adcol{border:1px solid var(--line);border-radius:4px;background:var(--panel2)}
 .adcol h3{margin:0;padding:6px 10px;font-size:11.5px;letter-spacing:.05em;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
 .adcol h3 .adn{font-size:16px;font-weight:700;letter-spacing:0}
-.adcol .lst{max-height:340px;overflow-y:auto;overflow-x:hidden}
+.adcol .lst{max-height:340px;color-scheme:dark;overflow-y:auto;overflow-x:hidden}
 .adcol td.nm{max-width:0;width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .adcol table{width:100%}
 .adsort{display:flex;gap:4px;align-items:center;margin-bottom:8px;font-size:11.5px;color:var(--dim)}
@@ -191,7 +192,7 @@ header #nqUpd span{flex:1}
 <body>
 <header>
   <h1>Nasdaq-Dashboard</h1>
-  <span id="credit" title="Date of the latest dashboard update">Made by Dinglebarrybonds · updated <span id="updated">Dec 19, 2026</span></span>
+  <span id="credit" title="Date of the latest dashboard update">Made by Dinglebarrybonds · updated <span id="updated">Dec 19, 2026</span> <span id="ver" data-build="38"></span></span>
   <span id="srcBadge" class="badge loading">LOADING</span>
   <span id="asof"></span>
   <span id="progress"></span>
@@ -2141,6 +2142,11 @@ async function refreshAll() {
 }
 // Refresh button: prices, the top strip, the morning brief, and (in the app) a check for a dashboard update.
 // When there are new pages the app reloads this window itself.
+// Version next to the date: #n = which dashboard update, v = the installed app. The publish script fills in data-build.
+(() => {
+  const el = $('#ver'), n = el.dataset.build, app = (navigator.userAgent.match(/dashboard\/(\d+\.\d+\.\d+)/i) || [])[1];
+  el.textContent = n ? `(#${n})${window.nqUpdate && app ? ' · v' + app : ''}` : '· my copy';
+})();
 const appCheck = () => { const a = window.nqUpdate || window.nqApp; return a && a.check ? a.check().catch(() => ({pages: 'error'})) : Promise.resolve(null); };
 async function refreshEverything() {
   const b = $('#refreshBtn'); if (b.disabled) return;

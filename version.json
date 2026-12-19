@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.19-37",
-  "notes": "Mac version added. Small display fixes.",
+  "version": "2026.12.19-38",
+  "notes": "Version number in the header. Dark scrollbars.",
   "min_app": "1.3.1",
   "files": [
     "ndx-breadth-dashboard.html",
@@ -8,5 +8,5 @@
     "morning-brief.js",
     "dashboard.ico"
   ],
-  "hash": "462c2133317f3f21e30f1ccf8a42f1a13b4abe89a84d8e2a4cae3f14ad9e65aa"
+  "hash": "1586505956e1a4dd4425280f478f73af1bf448558e3a2385f37f13d46b4689db"
 }
