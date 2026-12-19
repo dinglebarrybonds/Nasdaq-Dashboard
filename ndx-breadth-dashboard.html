@@ -97,12 +97,12 @@ th.adth.on{color:#60a5fa}
 .lgrid{display:grid;gap:8px}
 .lcard{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:6px}
 .lcard .top{display:flex;gap:6px;align-items:center;margin-bottom:4px;min-height:19px;white-space:nowrap;overflow:hidden}
-.lcard .top .d{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}.lcard .wt{color:#b8c2d0;font-size:11px;font-family:var(--mono)}.lcard .top .tfs{margin-left:auto;flex:none}
+.lcard .top .d{flex:0 1000 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}.lcard .wt{color:#b8c2d0;font-size:11px;font-family:var(--mono)}.lcard .top .tfs{margin-left:auto;flex:none}
 #sec-levels .ext{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.lgridpick,.lview,.lticks{display:inline-flex;gap:3px;flex-wrap:wrap}.lview{padding-right:10px;border-right:1px solid var(--line)}.lgone{margin-right:12px}
 #sec-levels .ext button{font-size:10.5px;padding:1px 7px}#sec-levels .ext button.on{background:#1f2a3a;border-color:#35507a}
 .ladd{display:inline-flex;gap:3px}.ladd input{background:var(--panel2);border:1px solid var(--line);border-radius:4px;color:#fff;font:inherit;font-size:12px;padding:2px 7px;text-transform:uppercase}.ladd input::placeholder{text-transform:none;color:var(--dim)}
-.lcard .lrm{flex:none;font-size:12px;line-height:1;padding:2px 6px}.lcard .lrm:first-of-type{margin-left:0}.lcard .d+.lrm,.lcard .wt+.lrm{margin-left:auto}
-.lcard .tfs button{font-size:10.5px;padding:1px 6px}
+.lcard .wt{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lcard .tfs{flex:none}.lcard .lrm{flex:none;font-size:12px;line-height:1;padding:2px 6px}.lcard .lrm:first-of-type{margin-left:0}.lcard .d+.lrm,.lcard .wt+.lrm{margin-left:auto}
+.lcard .tfs button{font-size:10.5px;padding:1px 6px}.lgrid.tight .tfs button{padding:1px 3.5px}.lgrid.tight .top{gap:4px}
 .lcard .tfs button.on{background:#1f2a3a;border-color:#35507a}
 .lcard svg{display:block;width:100%;height:auto;cursor:crosshair;user-select:none}
 .hint{color:var(--dim);font-size:11px}
@@ -123,6 +123,8 @@ th.adth.on{color:#60a5fa}
 .mb-why{color:var(--dim);font-style:italic}
 .mb-head{font-weight:700;font-size:12.5px}
 .mb-src{font-size:11px;color:var(--dim);margin-top:3px}.mb-src a{margin-right:9px}
+.mb-foot{margin-top:4px;font-size:11px;color:var(--dim)}.mb-foot summary{cursor:pointer;list-style:none}.mb-foot summary::-webkit-details-marker{display:none}.mb-foot summary:hover u{color:#fff}
+.earnq{max-height:460px;overflow:auto;color-scheme:dark}.earnq thead th{position:sticky;top:0;background:#10151d;z-index:1}
 details.mb-more{margin-top:8px;border:1px solid var(--line);border-radius:4px;background:#10151d}
 details.mb-more>summary{cursor:pointer;padding:5px 10px;font-weight:700;font-size:11.5px;letter-spacing:.05em;color:#b8c2d0}
 details.mb-more>div{padding:6px 10px 10px}
@@ -145,8 +147,9 @@ details.mb-more>div{padding:6px 10px 10px}
 .mb-evdue{font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:.04em}
 .mb-ev.key{color:#fff;font-weight:600}.mb-ev.key::before{content:"★ ";color:var(--yellow)}.mb-calcard .mb-ev.key::before{content:none}.mb-calcard .mb-ev.key .t::before{content:"★ ";color:var(--yellow)}
 @media (min-width:820px){.mb-calcard{grid-column:span 2}}
-/* morning brief and top news: 3 cards wide (user choice); the last card stretches so no row ends with a gap */
+/* morning brief: 3 cards wide (user choice); the last card stretches so no row ends with a gap */
 @media (min-width:1100px){.mb-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.mb-grid>.w2{grid-column:span 2}.mb-grid>.w3{grid-column:span 3}.mb-calcard.solo{grid-column:span 1}}
+.mb-sts{margin-top:6px;border-top:1px solid var(--line);padding-top:4px} .mb-st{margin:2px 0} .mb-st summary{cursor:pointer;font-weight:600} .mb-st summary .mb-why{font-weight:400;font-size:11px;white-space:nowrap} .mb-st>div{margin:2px 0 4px 14px}
 ul.mb-pts{margin:3px 0 0 16px;padding:0} ul.mb-pts li{margin:1px 0}
 /* toast */
 #toasts{position:fixed;right:12px;bottom:12px;display:flex;flex-direction:column;gap:6px;z-index:100;max-width:420px}
@@ -237,9 +240,11 @@ const CONFIG = {
   // 2-minute prices behind the alerts (no charts)
   INTRA_TF_MIN: 2,           // candle size in minutes
   INTRA_BARS: 400,           // candles loaded
-  INTRA_TOP_N: 21,           // top stocks by weight watched for alerts
+  INTRA_TOP_N: 21,           // top stocks by weight watched for alerts (plus SPY, QQQ, IWM, DIA)
   INTRA_REFRESH_BY_SOURCE: {alpaca: 20, webull: 20, schwab: 30, yahoo: 60, mock: 60},   // seconds between intraday refreshes
   TOUCH_PCT: 0.05,           // price within this % of the previous day high / low counts as a touch
+  MA_ALERTS: [20, 50, 200],  // moving averages (2-min SMA) with alerts, only for SPY, QQQ, IWM and DIA
+  MA_BAND_PCT: 0.03,         // a candle must close this % beyond the average, so hugging it doesn't alert over and over
   TOUCH_REARM_PCT: 0.3,      // price must move this % away before the next touch alert on the same level
 
   // Levels charts: only the levels people add themselves (no automatic levels, user choice)
@@ -382,6 +387,75 @@ const ECON_EMBEDDED = {
     'https://tradingeconomics.com/united-states/calendar',
   ],
 };
+// This quarter's large earnings reports: [report day, B = before the open / A = after the close, ticker, name, revenue, expected, EPS, expected, next-session stock move %].
+// Newer ones are added by themselves from the morning brief (see earnKeep).
+const EARN_QUARTER = [
+  ["2026-12-18", "B", "DRI", "Darden Restaurants", "$3.29B", "$3.28B", "$2.21", "$2.26", 6],
+  ["2026-12-17", "A", "MU", "Micron Technology", "$63.61B", "$62.1B", "$39.93", "$38.4", -6.2],
+  ["2026-12-17", "A", "NKE", "Nike", "$11.02B", "$11.10B", "$0.37", "$0.38", -6.6],
+  ["2026-12-17", "B", "ACN", "Accenture", "$19.44B", "$19.33B", "$4.06", "", -3.1],
+  ["2026-12-17", "B", "GIS", "General Mills", "$4.66B", "", "$1.06", "$0.94", 1.7],
+  ["2026-12-17", "B", "KMX", "CarMax", "$6.68B", "$6.69B", "$0.76", "$0.42", 13.9],
+  ["2026-12-17", "B", "CTAS", "Cintas", "$3.07B", "$3.09B", "$1.41", "$1.39", 3.6],
+  ["2026-12-16", "B", "JBL", "Jabil", "$12.5B", "$10.9B", "$4.96", "$4.05", 21],
+  ["2026-12-16", "A", "LEN", "Lennar", "$7.6B", "$8.7B", "$0.79", "$1.42", -5.5],
+  ["2026-12-14", "A", "ORCL", "Oracle", "$22.1B", "$21.3B", "$2.04", "$1.88", 9.9],
+  ["2026-12-10", "A", "COST", "Costco", "$75.77B", "$75.02B", "$4.93", "$4.93", -1.6],
+  ["2026-12-10", "B", "CIEN", "Ciena", "$1.80B", "$1.76B", "$1.89", "$2.04", -11.6],
+  ["2026-12-09", "A", "AVGO", "Broadcom", "$35.4B", "$34.9B", "$3.91", "$3.81", 2],
+  ["2026-12-09", "A", "ADBE", "Adobe", "$6.87B", "$6.83B", "$6.38", "$6.33", -2],
+  ["2026-12-09", "B", "CPB", "Campbell's", "$2.64B", "$2.56B", "$0.45", "$0.42", -4.3],
+  ["2026-12-08", "A", "SNPS", "Synopsys", "$2.612B", "$2.56B", "$4.42", "$4.12", 8.9],
+  ["2026-12-08", "B", "AZO", "AutoZone", "$4.96B", "$4.94B", "$37.51", "$35.2", -6.7],
+  ["2026-12-08", "A", "LULU", "Lululemon", "$2.34B", "$2.31B", "$1.18", "$1.01", 3.7],
+  ["2026-12-03", "A", "ULTA", "Ulta Beauty", "$3.08B", "$3.00B", "$5.90", "$5.67", 5.9],
+  ["2026-12-02", "A", "CRM", "Salesforce", "$11.63B", "$11.47B", "$4.14", "$3.44", -4.9],
+  ["2026-12-01", "A", "MRVL", "Marvell Technology", "$3.155B", "", "$1.11", "", 0.2],
+  ["2026-11-25", "B", "DE", "Deere & Company", "$12.115B", "", "$3.89", "$4.07", 4.4],
+  ["2026-11-24", "B", "ADI", "Analog Devices", "$4.373B", "$4.32B", "$4.06", "$3.89", -17.4],
+  ["2026-11-24", "A", "WDAY", "Workday", "$2.705B", "", "$2.82", "$2.74", 0.7],
+  ["2026-11-24", "A", "ADSK", "Autodesk", "$2.16B", "$2.13B", "$3.20", "", -3.5],
+  ["2026-11-24", "A", "DELL", "Dell Technologies", "$54.9B", "", "$9.45", "$6.7", 0.6],
+  ["2026-11-24", "B", "MDT", "Medtronic", "$9.36B", "$9.48B", "$1.34", "$1.33", -4.6],
+  ["2026-11-24", "B", "BBY", "Best Buy", "$10.24B", "", "$1.62", "", 2.7],
+  ["2026-11-24", "B", "DLTR", "Dollar Tree", "$5.07B", "", "$1.16", "", 11.2],
+  ["2026-11-23", "A", "CRWD", "CrowdStrike", "$1.58B", "$1.53B", "$0.34", "", 0.9],
+  ["2026-11-23", "A", "HPE", "Hewlett Packard Enterprise", "$14.5B", "", "$1.43", "", -16.3],
+  ["2026-11-23", "A", "ZS", "Zscaler", "$949.3M", "", "$1.23", "", 1],
+  ["2026-11-19", "B", "WMT", "Walmart", "$188.8B", "", "$0.65", "$0.64", -1],
+  ["2026-11-19", "A", "INTU", "Intuit", "$4.354B", "", "$2.91", "", -12.8],
+  ["2026-11-19", "A", "ROST", "Ross Stores", "$6.3B", "", "$1.91", "", -2.9],
+  ["2026-11-18", "A", "PANW", "Palo Alto Networks", "$3.445B", "", "$1.05", "", 6.4],
+  ["2026-11-18", "B", "LOW", "Lowe's", "$22.8B", "", "$3.10", "$2.88", 1.1],
+  ["2026-11-18", "B", "TGT", "Target", "$27.1B", "", "$2.65", "", 4],
+  ["2026-11-18", "B", "TJX", "TJX Companies", "$16.0B", "", "$1.34", "", 8],
+  ["2026-11-17", "A", "NVDA", "NVIDIA", "$115.8B", "$109B", "$2.68", "$2.48", -2.9],
+  ["2026-11-17", "B", "HD", "Home Depot", "$43.4B", "$42.75B", "$3.86", "$3.86", -2.4],
+  ["2026-11-17", "B", "DIS", "Walt Disney", "$25.95B", "$25.15B", "$1.77", "$1.68", -1.5],
+  ["2026-11-12", "A", "CSCO", "Cisco", "$18.5B", "", "$1.40", "$1.33", -6.2],
+  ["2026-11-12", "A", "AMAT", "Applied Materials", "$10.41B", "$10.30B", "$4.16", "", -2.7],
+  ["2026-11-04", "A", "QCOM", "Qualcomm", "$10.32B", "$10.15B", "$2.17", "$2.16", -9.5],
+  ["2026-11-03", "A", "AMD", "AMD", "$13.38B", "$13.09B", "$2.09", "$1.94", 1],
+  ["2026-11-02", "A", "PLTR", "Palantir", "$2.31B", "$2.18B", "$0.44", "$0.41", -1.6],
+  ["2026-11-02", "A", "AAPL", "Apple", "$114.5B", "$112.95B", "$2.10", "$1.98", -1.9],
+  ["2026-10-29", "A", "AMZN", "Amazon", "$201.9B", "$202.2B", "$1.89", "$1.97", -1.4],
+  ["2026-10-29", "A", "INTC", "Intel", "$16.5B", "$16.44B", "$0.52", "$0.39", -28.6],
+  ["2026-10-29", "B", "LLY", "Eli Lilly", "$24.4B", "$22.11B", "$7.48", "$7.11", 6.6],
+  ["2026-10-29", "B", "CAT", "Caterpillar", "$20.7B", "$20.58B", "$7.20", "$7.12", -9.3],
+  ["2026-10-28", "A", "MSFT", "Microsoft", "$92.3B", "$90.7B", "$4.89", "$4.71", -0.2],
+  ["2026-10-28", "A", "GOOGL", "Alphabet", "$127.6B", "$127.9B", "$2.12", "$3.01", -12.6],
+  ["2026-10-27", "A", "V", "Visa", "$12.14B", "$12.08B", "$3.48", "$3.43", -0.3],
+  ["2026-10-21", "A", "META", "Meta Platforms", "$64.6B", "$63.3B", "$7.40", "$6.52", -7],
+  ["2026-10-21", "A", "TSLA", "Tesla", "$28.05B", "$28.13B", "$0.48", "$0.44", -3.1],
+  ["2026-10-21", "A", "TXN", "Texas Instruments", "$6.06B", "$5.92B", "$2.62", "$2.41", -1.8],
+  ["2026-10-21", "A", "LRCX", "Lam Research", "$8.22B", "$8.14B", "$2.20", "$2.17", -11.8],
+  ["2026-10-20", "A", "SPCX", "SpaceX", "$14.58B", "$12.98B", "$0.35", "$0.17", 7.8],
+  ["2026-10-20", "A", "NFLX", "Netflix", "$12.87B", "$12.87B", "$0.87", "$0.82", -5.3],
+  ["2026-10-14", "B", "BAC", "Bank of America", "$30.0B", "$30.6B", "$1.08", "$1.11", -4.8],
+  ["2026-10-13", "B", "JPM", "JPMorgan Chase", "$50.9B", "$51.7B", "$5.75", "$5.94", -0.9],
+  ["2026-10-13", "B", "GS", "Goldman Sachs", "$18.68B", "$16.71B", "$17.01", "$13.02", -0.2],
+  ["2026-10-13", "B", "UNH", "UnitedHealth", "$112.7B", "$111.4B", "$4.69", "$4.14", -0.2]
+];
 const EARNINGS = {
   asof: 'Mon Dec 14, 2026',
   items: [
@@ -464,7 +538,7 @@ const S = {
   pref: load('defSource', '') || load('source', 'yahoo'), source: load('defSource', '') || load('source', 'yahoo'),   // the chosen default, else the last one picked, else Yahoo
   daily: {}, dailyT: null,
   intra: {}, alertState: {}, alerts: [],
-  candles: {}, levelsTF: load('levelsTFAll', '1h'), levelsGrid: load('levelsGrid', 2), single: false, levelOne: load('levelOne', 'QQQ'), myTickers: load('myTickers', []), lay: null, userLevels: load('userLevels', {}), levelState: {}, watch: {},   // watch: latest price of symbols checked by watchLevels
+  candles: {}, levelsTF: load('levelsTFAll', '1h'), levelsGrid: load('levelsGrid', 2), single: false, levelOne: load('levelOne', 'QQQ'), myTickers: load('myTickers', []), hidTickers: load('hidTickers', []), lay: null, userLevels: load('userLevels', {}), levelState: {}, watch: {},   // watch: latest price of symbols checked by watchLevels
 };
 
 /* =====================================================================
@@ -1016,10 +1090,10 @@ function renderHeat() {
 /* =====================================================================
    Intraday + alerts
    ===================================================================== */
-// The only automatic alerts (user choice): touches of, and 2-minute closes beyond, the previous day's high and low.
+// The only automatic alerts (user choice): touches of, and 2-minute closes beyond, the previous day's high and low; for SPY, QQQ, IWM and DIA also 2-minute closes across the 20, 50 and 200 SMA.
 const LEVEL_NAMES = {pdh: 'previous day high', pdl: 'previous day low'};
 // Futures are left out of the alerts on purpose (daily FUTURES table in Breadth only).
-const intraSyms = () => TOP.slice(0, CONFIG.INTRA_TOP_N).map(t => t[0]);
+const intraSyms = () => [...CONFIG.LEVELS_ETFS.filter(s => s[0] !== '$'), ...TOP.slice(0, CONFIG.INTRA_TOP_N).map(t => t[0])];   // SPY, QQQ, IWM, DIA + the top stocks
 
 async function loadIntraday() {
   const syms = intraSyms();
@@ -1082,6 +1156,12 @@ function detectAlerts(sym, r) {
     if (live && was && was.v === v && was.side && side !== was.side) addAlert(sym, side === 'above' ? 'up' : 'down', `${labelOf(sym)} 2-min candle closed ${side} ${LEVEL_NAMES[k]} (${fmtSym(sym, v)})`);
     st[k] = {v, side};
   }
+  if (CONFIG.LEVELS_ETFS.includes(sym)) for (const n of CONFIG.MA_ALERTS) {
+    const x = r.closes.slice(-n - 1, -1); if (x.length < n || !x.every(fin)) continue;   // closed candles only
+    const v = x.reduce((a, b) => a + b, 0) / n, off = (c / v - 1) * 100, key = 'ma' + n, was = st[key], side = off >= CONFIG.MA_BAND_PCT ? 'above' : off <= -CONFIG.MA_BAND_PCT ? 'below' : was;
+    if (live && was && side !== was) addAlert(sym, side === 'above' ? 'up' : 'down', `${labelOf(sym)} 2-min candle closed ${side} ${n} SMA (${fmtSym(sym, v)})`);
+    st[key] = side;
+  }
   if (live) checkTouch(sym, r.last);
 }
 
@@ -1089,7 +1169,7 @@ function alertRow(a) { return `<div class="arow" title="${esc(nameOf(a.sym))}"><
 function renderLatest() {
   if (!isOn('latest')) return;
   const l = S.alerts.slice(-10).reverse();
-  body('latest').innerHTML = l.length ? l.map(alertRow).join('') : '<div class="empty">No alerts yet today. Alerts appear when a stock touches the previous day high or low, or a 2-minute candle closes beyond it.</div>';
+  body('latest').innerHTML = l.length ? l.map(alertRow).join('') : '<div class="empty">No alerts yet today. Alerts appear when a stock touches the previous day high or low, or a 2-minute candle closes beyond it. SPY, QQQ, IWM and DIA also alert when a 2-minute candle crosses the 20, 50 or 200 SMA.</div>';
   status('latest', `${S.alerts.length} today · times ET`);
 }
 function renderAlerts() {
@@ -1117,7 +1197,10 @@ async function setLevelTF(tf, first) {
 }
 // No futures here (user choice): they only appear in the daily FUTURES table.
 // The user's own tickers (typed in the Add box) come last.
-const levelSyms = () => [...new Set([...CONFIG.LEVELS_ETFS, ...RANKED.slice(0, CONFIG.LEVELS_TOP_N), ...S.myTickers])];
+// Any chart can be removed with its × (hidTickers = removed built-in ones); typing the ticker again or the "removed" button brings it back.
+const builtIn = () => [...CONFIG.LEVELS_ETFS, ...RANKED.slice(0, CONFIG.LEVELS_TOP_N)];
+const levelSyms = () => { const l = [...new Set([...builtIn().filter(s => !S.hidTickers.includes(s)), ...S.myTickers])]; return l.length ? l : builtIn(); };
+const removedSyms = () => builtIn().filter(s => !levelSyms().includes(s));
 const isMine = s => S.myTickers.includes(s) && !CONFIG.LEVELS_ETFS.includes(s) && !RANKED.slice(0, CONFIG.LEVELS_TOP_N).includes(s);
 const ySym = s => s.replace('.', '-');   // share classes: BRK.B is BRK-B at Yahoo
 const candlePath = (s, tf) => `/hourly/${enc(S.source === 'yahoo' ? ySym(s) : s)}?bars=${CONFIG.LEVELS_BARS}&tf=${tf}`;
@@ -1129,6 +1212,7 @@ async function addTicker(raw) {
   const show = () => { if (S.single) setLevelOne(s); else { renderLevels(); const el = document.querySelector(`.lcard[data-sym="${CSS.escape(s)}"]`); if (el) el.scrollIntoView({block: 'center'}); } };
   const clear = () => { const i = $('#addTick'); if (i) i.value = ''; };
   if (levelSyms().includes(s)) { clear(); show(); return; }
+  if (removedSyms().includes(s)) { restoreTickers([s]); clear(); show(); return; }
   if (!/^[A-Z]{1,5}(\.[A-Z])?$/.test(s)) { toast('Type a US stock or ETF ticker, like COST or XLE. Futures, crypto and foreign tickers do not work here.', 'err', 7000); return; }
   if (S.myTickers.length >= CONFIG.LEVELS_MY_MAX) { toast(`You can add up to ${CONFIG.LEVELS_MY_MAX} tickers. Remove one first.`, 'err', 7000); return; }
   addBusy = true; const box = $('#addTick'); if (box) box.disabled = true;
@@ -1141,7 +1225,13 @@ async function addTicker(raw) {
   } catch (e) { toast(`No chart found for ${s}. Check the ticker and try again.`, 'err', 7000); }
   finally { addBusy = false; const i = $('#addTick'); if (i) i.disabled = false; }
 }
-function removeTicker(s) { S.myTickers = S.myTickers.filter(x => x !== s); store('myTickers', S.myTickers); delete S.candles[s]; renderLevels(); }
+function removeTicker(s) {
+  if (levelSyms().length < 2) { toast('Keep at least one chart. Add another ticker first.', 'err', 6000); return; }
+  S.myTickers = S.myTickers.filter(x => x !== s); store('myTickers', S.myTickers);
+  if (builtIn().includes(s)) { S.hidTickers = [...new Set([...S.hidTickers, s])]; store('hidTickers', S.hidTickers); }
+  delete S.candles[s]; renderLevels();
+}
+function restoreTickers(l) { S.hidTickers = S.hidTickers.filter(x => !l.includes(x)); store('hidTickers', S.hidTickers); renderLevels(); l.forEach(s => loadLevelSym(s)); }
 // The proxy reads the published index weights once a day; asking it every hour picks up the new order soon after.
 async function checkWeights() {
   let ok = false;
@@ -1297,20 +1387,21 @@ function renderLevels() {
   const tfs = `<span class="tfs">${TFS.map(t => `<button data-tf="${t}" class="${t === tf ? 'on' : ''}">${t === '1d' ? 'D' : t === '1w' ? 'W' : t}</button>`).join('')}</span>`;
   const views = `<span class="lview"><button data-v="all" class="${one ? '' : 'on'}" title="Show every chart">All</button><button data-v="one" class="${one ? 'on' : ''}" title="Show one big chart and pick the ticker">Single</button></span>`;
   const tickers = `<span class="lticks">${all.map(s => `<button data-s="${esc(s)}" class="${s === syms[0] ? 'on' : ''}" title="${esc(nameOf(s))}">${esc(labelOf(s))}</button>`).join('')}</span>`;
-  const old = $('#addTick'), typed = old ? old.value : '', typing = old && document.activeElement === old;   // a redraw must not wipe what is being typed
-  const adder = `<form class="ladd"><input id="addTick" maxlength="8" size="9" placeholder="Add ticker" autocomplete="off" spellcheck="false" aria-label="Add a ticker" title="Type any US stock or ETF ticker and press Enter"><button>Add</button></form>`;
+  const gonners = removedSyms(), old = $('#addTick'), typed = old ? old.value : '', typing = old && document.activeElement === old;   // a redraw must not wipe what is being typed
+  const adder = `<form class="ladd"><input id="addTick" maxlength="8" size="9" placeholder="Add ticker" autocomplete="off" spellcheck="false" aria-label="Add a ticker" title="Type any US stock or ETF ticker and press Enter"><button>Add</button></form>${gonners.length ? `<button class="lback" title="Bring back ${esc(gonners.map(labelOf).join(', '))}">Bring back ${gonners.length} removed</button>` : ''}`;
   ext('levels', `${views}${adder}${one ? tickers : `<span class="lgridpick">${GRIDS.map(x => `<button data-g="${x}" class="${x === g ? 'on' : ''}" title="${x === 'fit' ? 'Size the charts so they all fit on the screen' : x + (x === 1 ? ' chart' : ' charts') + ' wide'}">${x === 'fit' ? 'Fit screen' : x + ' wide'}</button>`).join('')}</span>`}${fit ? tfs : ''}<span class="hint" title="${help}">${fit && !one ? '' : 'click chart = add my level · drag = move · click my line = alert on/off · right-click = delete'}</span>`);
   const box = $('#addTick'); box.value = typed; box.disabled = addBusy; if (typing) box.focus();
   box.form.onsubmit = ev => { ev.preventDefault(); addTicker(box.value); };
+  const back = $('#sec-levels .lback'); if (back) back.onclick = () => restoreTickers(removedSyms());
   $('#sec-levels .ext').querySelectorAll('.lview button').forEach(b => b.onclick = () => setLevelView(b.dataset.v === 'one'));
   $('#sec-levels .ext').querySelectorAll('.lticks button').forEach(b => b.onclick = () => setLevelOne(b.dataset.s));
   $('#sec-levels .ext').querySelectorAll('.lgridpick button').forEach(b => b.onclick = () => setLevelGrid(b.dataset.g === 'fit' ? 'fit' : +b.dataset.g));
   $('#sec-levels .ext').querySelectorAll('.tfs button').forEach(b => b.onclick = () => setLevelTF(b.dataset.tf, syms[0]));
   S.lay = levelLayout();
   const gone = Object.keys(S.userLevels).filter(s => !all.includes(s) && S.userLevels[s].length);
-  body('levels').innerHTML = `<div class="lgrid" style="grid-template-columns:repeat(${S.lay.cols},minmax(0,1fr))">${syms.map(s => {
+  body('levels').innerHTML = `<div class="lgrid${S.lay.cols > 3 ? ' tight' : ''}" style="grid-template-columns:repeat(${S.lay.cols},minmax(0,1fr))">${syms.map(s => {
     const r = RANKED.indexOf(s), wt = r < 0 ? '' : `<span class="wt" title="Nasdaq-100 index weight, checked once a day${ESTIMATED.has(s) ? '. Estimate: joins the index on Dec 21, no published weight yet' : weightDate ? '. As of ' + weightDate : ''}">#${r + 1} · ${fmt(WEIGHT[s], 2)}%${ESTIMATED.has(s) ? ' est.' : ''}</span>`;
-    return `<div class="lcard" data-sym="${esc(s)}"><div class="top"><span class="sym">${esc(labelOf(s))}</span><span class="d">${esc(nameOf(s))}</span>${wt}${fit ? '' : tfs}${isMine(s) ? `<button class="lrm" title="Remove ${esc(s)} from Levels" aria-label="Remove ${esc(s)}">×</button>` : ''}</div><div class="chart">${levelSVG(s)}</div></div>`;
+    return `<div class="lcard" data-sym="${esc(s)}"><div class="top"><span class="sym">${esc(labelOf(s))}</span><span class="d">${esc(nameOf(s))}</span>${wt}${fit ? '' : tfs}<button class="lrm" title="Remove ${esc(labelOf(s))} from Levels" aria-label="Remove ${esc(labelOf(s))}">×</button></div><div class="chart">${levelSVG(s)}</div></div>`;
   }).join('')}</div>${gone.length ? `<div class="hint" style="margin-top:8px">Your levels on charts not shown (alerts still work): ${gone.map(s => S.userLevels[s].map((u, i) => `<span class="lgone">${esc(labelOf(s))} ${fmtSym(s, u.p)}${u.alert ? ' 🔔' : ''} <button data-s="${esc(s)}" data-i="${i}" title="Delete this level">×</button></span>`).join('')).join('')}</div>` : ''}`;
   body('levels').querySelectorAll('.lgone button').forEach(b => b.onclick = () => { S.userLevels[b.dataset.s].splice(+b.dataset.i, 1); store('userLevels', S.userLevels); renderLevels(); });
   body('levels').querySelectorAll('.lcard').forEach(el => {
@@ -1394,10 +1485,65 @@ function beatTag(a, e) {
   if (Math.abs(x - y) / Math.abs(y || 1) < 0.005) return ' <span class="tag mx">IN LINE</span>';
   return x > y ? ' <span class="tag up">BEAT</span>' : ' <span class="tag dn">MISS</span>';
 }
+// REVENUE and EPS with their estimates, read from a brief headline like "FQ1 revenue $63.61B vs ~$62.1B est; adj. EPS $39.93 vs ~$38.4 est"
+function parseHead(h) {
+  const o = {}, t = String(h || ''), num = '\\$\\d[\\d.,]*\\d?(?:-\\$?\\d[\\d.]*)?\\s?[TBM]?';
+  const r = new RegExp('(?:revenues?|sales)\\b[^$;]*?(' + num + ')([^;]*)', 'i').exec(t), e = new RegExp('EPS\\b[^$;]*?(\\$-?\\d[\\d.]*\\d)([^;]*)', 'i').exec(t);
+  const est = s => { const m = new RegExp('\\b(?:vs\\.?|versus|above|than|below)\\b[^$]*?(' + num + ')(?![^$]*year ago)', 'i').exec(s || ''); return m ? m[1].trim() : ''; };
+  if (r && !/EPS/i.test(r[0].slice(0, r[0].indexOf('$')))) { o.rev = r[1].trim(); o.revE = est(r[2].split(/EPS/i)[0]); }
+  if (e) { o.eps = e[1]; o.epsE = est(e[2].split(/revenue|sales/i)[0]); }
+  return o;
+}
+
+const isoOf = d => { const m = /([A-Z][a-z]{2}) (\d{1,2})(?!\d)/.exec(String(d || '').replace(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]* /, '')); if (!m) return ''; const ref = (S.brief && S.brief.date) || etDate(), at = y => new Date(`${m[1]} ${m[2]}, ${y} UTC`); let x = at(+ref.slice(0, 4)); if (isNaN(x)) return ''; if (x > Date.parse(ref) + 2 * 864e5) x = at(+ref.slice(0, 4) - 1); return x.toISOString().slice(0, 10); };
+// Big boxes: reports from the last 3 weekdays (user choice). Everything older this quarter goes in the table.
+function earnCut() { const d = new Date(((S.brief && S.brief.date) || etDate()) + 'T00:00:00Z'); for (let n = 0; ; d.setUTCDate(d.getUTCDate() - 1)) { const w = d.getUTCDay(); if (w && w < 6 && ++n === 3) return d.toISOString().slice(0, 10); } }
+// Remember every report seen in a brief, so it stays in the table after the brief drops it.
+function earnKeep(R) {
+  const M = load('earnSeen', {}), q = quarterStart();
+  for (const i of (R && R.items) || []) { const iso = isoOf(i.date); if (!iso) continue; const p = parseHead(i.head), k = i.sym + '|' + iso, w = M[k]; M[k] = [iso, /before/i.test(i.date) ? 'B' : 'A', i.sym, i.name, p.rev || '', p.revE || '', p.eps || '', p.epsE || '', w ? w[8] : null]; }
+  for (const k in M) if (M[k][0] < q) delete M[k];
+  store('earnSeen', M); return M;
+}
+const quarterStart = () => { const d = (S.brief && S.brief.date) || etDate(), m = Math.floor((+d.slice(5, 7) - 1) / 3) * 3 + 1; return `${d.slice(0, 4)}-${String(m).padStart(2, '0')}-01`; };
+function earnOlder(R) {
+  const cut = earnCut(), q = quarterStart(), out = [...EARN_QUARTER];
+  for (const x of Object.values(earnKeep(R))) if (!out.some(y => y[2] === x[2] && Math.abs(Date.parse(y[0]) - Date.parse(x[0])) < 5 * 864e5)) out.push(x);
+  return out.filter(x => x[0] >= q && x[0] < cut).sort((a, b) => a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0);
+}
+// First session after the report: that day's close against the close before (from daily candles).
+let moveBusy = false; const moveTried = new Set();
+async function earnMoves(list) {
+  const todo = list.filter(x => !fin(x[8]) && !moveTried.has(x[2] + x[0])); if (moveBusy || !todo.length) return; moveBusy = true; let got = 0;
+  try {
+    await pool(todo, 4, async x => {
+      moveTried.add(x[2] + x[0]);
+      try {
+        const cs = (await fetchJSON(`${CONFIG.YAHOO_PROXY}/hourly/${enc(ySym(x[2]))}?bars=80&tf=1d`)).candles, i = cs.findIndex(c => etDate(new Date(c.t)) === x[0]) + (x[1] === 'A' ? 1 : 0);
+        if (!(i > 0 && cs[i]) || (x[1] === 'A' && etDate(new Date(cs[i - 1].t)) !== x[0])) return;
+        x[8] = +((cs[i].c / cs[i - 1].c - 1) * 100).toFixed(1); const M = load('earnSeen', {}), k = x[2] + '|' + x[0]; if (M[k]) { M[k][8] = x[8]; store('earnSeen', M); } got++;
+      } catch (e) { /* no price: the table shows a dash */ }
+    });
+  } finally { moveBusy = false; }
+  if (got && isOn('earnings')) renderEarnings();
+}
+function earnResult(x) {   // both numbers against their estimates; within 0.5% counts as in line
+  const n = v => { const m = /-?\d[\d.,]*/.exec(v || ''); return m ? parseFloat(m[0].replace(/,/g, '')) * (/T$/.test(v) ? 1e3 : /M$/.test(v) ? 1e-3 : 1) : NaN; };
+  const s = [[4, 5], [6, 7]].map(([a, b]) => { const d = (n(x[a]) - n(x[b])) / Math.abs(n(x[b])); return !fin(d) ? null : Math.abs(d) < 0.005 ? 0 : Math.sign(d); }).filter(v => v !== null);
+  return !s.length ? '' : s.includes(1) && s.includes(-1) ? 'mixed' : s.includes(1) ? 'beat' : s.includes(-1) ? 'miss' : 'in line';
+}
+function earnTable(list) {
+  const day = iso => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', {month: 'short', day: 'numeric', timeZone: 'UTC'}), chip = {beat: 'up', miss: 'dn', mixed: 'mx', 'in line': 'mx'};
+  return `<div class="earnq"><table><thead><tr><th class="l">REPORTED</th><th class="l">TICKER</th><th class="l">COMPANY</th><th>REVENUE</th><th>EXPECTED</th><th>EPS</th><th>EXPECTED</th><th title="Close of the first session after the report against the close before it">STOCK MOVE</th><th class="l">RESULT</th></tr></thead><tbody>
+    ${list.map(x => { const r = earnResult(x), m = x[8]; return `<tr><td class="l" title="${x[1] === 'B' ? 'before the open' : 'after the close'}">${day(x[0])}</td><td class="l sym">${esc(x[2])}</td><td class="l">${esc(x[3])}</td><td class="num">${esc(x[4] || '—')}</td><td class="num d">${esc(x[5] || '—')}</td><td class="num">${esc(x[6] || '—')}</td><td class="num d">${esc(x[7] || '—')}</td><td class="num ${fin(m) ? cls(m) : ''}">${fin(m) ? (m > 0 ? '+' : '') + m.toFixed(1) + '%' : '—'}</td><td class="l">${r ? `<span class="tag ${chip[r]}">${r.toUpperCase()}</span>` : '—'}</td></tr>`; }).join('')}</tbody></table></div>
+    <div class="hint" style="margin-top:4px">Newest first · result = revenue and EPS against estimates · a dash means no confirmed estimate · stock move = first session after the report</div>`;
+}
 /* Earnings recap from the morning brief (shown in the Earnings section) */
 function earningsFromBrief(R) {
   let h = '';
-  if (R.items) h += bmore(`EARNINGS RECAP (${R.items.length}) · ${R.asof || ''}`, `<div class="mb-grid">${R.items.map(i => `<div class="mb-card"><div class="hd"><span class="mb-tag">${esc(i.sym)}</span>${i.rating ? bchip(i.rating, rlabel(i.rating)) : ""}<b>${esc(i.name)}</b>${i.idx ? `<span class="mb-chip mb-neutral">${esc(i.idx === 'ndx' ? 'Nasdaq-100' : i.idx === 'spx' ? 'S&P 500' : i.idx)}</span>` : ''}<span class="mb-why" style="margin-left:auto">${esc(i.date)}</span></div><div class="mb-head">${esc(i.head)}</div>${i.why ? `<div class="mb-why">${esc(i.why)}</div>` : ""}<div class="mb-why">Stock: ${esc(i.move)}</div><ul class="mb-pts">${(i.pts || []).map(p => `<li>${esc(p)}</li>`).join('')}</ul></div>`).join('')}</div><div class="mb-src">${blinks(R.sources)}</div>`, true);
+  const cut = earnCut(), big = (R.items || []).filter(i => { const d = isoOf(i.date); return !d || d >= cut; }), old = earnOlder(R);
+  if (R.items) h += bmore(`EARNINGS · LAST 3 TRADING DAYS (${big.length}) · ${R.asof || ''}`, big.length ? `<div class="mb-grid">${big.map(i => `<div class="mb-card"><div class="hd"><span class="mb-tag">${esc(i.sym)}</span>${i.rating ? bchip(i.rating, rlabel(i.rating)) : ""}<b>${esc(i.name)}</b>${i.idx ? `<span class="mb-chip mb-neutral">${esc(i.idx === 'ndx' ? 'Nasdaq-100' : i.idx === 'spx' ? 'S&P 500' : i.idx)}</span>` : ''}<span class="mb-why" style="margin-left:auto">${esc(i.date)}</span></div><div class="mb-head">${esc(i.head)}</div>${i.why ? `<div class="mb-why">${esc(i.why)}</div>` : ""}<div class="mb-why">Stock: ${esc(i.move)}</div><ul class="mb-pts">${(i.pts || []).map(p => `<li>${esc(p)}</li>`).join('')}</ul></div>`).join('')}</div><div class="mb-src">${blinks(R.sources)}</div>` : '<div class="empty">No large company reported in the last 3 trading days.</div>', true);
+  if (old.length) { const q = quarterStart(); h += bmore(`EARLIER THIS QUARTER (${old.length}) · SINCE ${new Date(q + 'T12:00:00Z').toLocaleDateString('en-US', {month: 'short', day: 'numeric', timeZone: 'UTC'}).toUpperCase()}`, earnTable(old), true); earnMoves(old); }
   return h;
 }
 function renderEarnings() {
@@ -1443,7 +1589,7 @@ async function loadBrief() {
   if (!b) { b = await briefFromLocalFile(); src = 'local'; }
   if (!b) { S.brief = null; S.briefErr = 'Could not load the brief from GitHub or the local morning-brief.js file.'; if (isOn('brief')) renderBrief(); return; }
   const updated = S.brief && (S.brief.asof !== b.asof || S.brief.date !== b.date);
-  S.brief = b; S.briefSrc = src; S.briefErr = null;
+  S.brief = b; S.briefSrc = src; S.briefErr = null; earnKeep(b.earnings);
   if (isOn('brief')) renderBrief();
   if (isOn('heat') && Object.keys(S.daily).length) renderHeat();   // market caps come with the brief
   if (updated) toast('Morning brief updated: ' + b.asof, 'up', 12000);
@@ -1535,10 +1681,30 @@ function weekCals(B) {
   const ev = e => `<div class="mb-ev${e[2] ? ' key' : ''}"><span class="t">${esc(e[0])}</span>${esc(e[1])}</div>`;
   const er = e => `<div class="mb-ev${e[4] ? ' key' : ''}"><span class="t">${esc(e[0])}</span>${esc(e[1])} <span class="d">· ${esc(e[2])} · est ${esc(e[3])}</span></div>`;
   const cols = [...days].map(([day, x]) => `<div class="day"><b>${esc(day)}</b>${x.ev.map(ev).join('')}${x.er.length ? `<div class="mb-erh">Earnings</div>${x.er.map(er).join('')}` : ''}${x.ev.length || x.er.length ? '' : '<div class="mb-ev d">nothing scheduled</div>'}</div>`).join('');
-  const inner = `<div class="mb-cal">${cols}</div><div class="hint" style="margin-top:4px">★ = market-moving event, or a Nasdaq-100 company reporting · BMO = before the open, AMC = after the close${E && E.note ? '<br>' + esc(E.note) : ''}</div><div class="mb-src">${blinks([...((E && E.sources) || []), ...((R && R.sources) || [])])}</div>`;
+  const inner = `<div class="mb-cal">${cols}</div><details class="mb-foot"><summary>★ = market-moving event, or a Nasdaq-100 company reporting · BMO = before the open, AMC = after the close · <u>notes and sources</u></summary>${E && E.note ? `<div>${esc(E.note)}</div>` : ''}<div class="mb-src">${blinks([...((E && E.sources) || []), ...((R && R.sources) || [])])}</div></details>`;
   return `<div class="mb-weeks">${bmore(`ECONOMIC & EARNINGS CALENDAR · ${((E || R).week || '').toUpperCase()} · TIMES ET`, inner, true)}</div>`;
 }
 const lastWide = (i, n, used) => { const left = (n + used) % 3; return i === n - 1 && left ? (left === 1 ? ' w3' : ' w2') : ''; };   // fill the last row of 3
+// Which brief card a top story belongs in: the headline counts most, then the why line and the text.
+const NEWS_TOPICS = [
+  ['GLOBAL', /\b(BoJ|Bank of Japan|ECB|BoE|Bank of England|PBoC|Nikkei|Kospi|STOXX|DAX|FTSE|Hang Seng|yen|euro zone|eurozone|Europe(?:an)?|Japan|China GDP|Chinese economy)\b/gi],
+  ['GEOPOLITICS', /\b(Iran\w*|Hormuz|tankers?|Israel\w*|Ukrain\w*|Russia\w*|Taiwan|missiles?|strikes?|ceasefire|blockade|war|sanctions?|Houthis?|tariffs?|Xi|navy|military|shutdown)\b/gi],
+  ['EARNINGS', /\b(earnings|EPS|fiscal|quarter(?:ly)?|Q[1-4]|guidance|guides?|guided|profit|beats?|same-store|comps|results|sales (?:drop|fall|fell|rise|rose))\b/gi],
+  ['FED', /\b(Fed|FOMC|Powell|Warsh|Waller|Williams|Bowman|Treasur(?:y|ies)|yields?|10-year|30-year|2-year|rate (?:hike|cut)s?|hike odds|dollar index|DXY|auction)\b/gi],
+  ['DATA', /\b(CPI|PPI|PCE|payrolls?|jobs report|jobless|claims|unemployment|retail sales|ISM|PMI|GDP|housing starts|sentiment|durable goods|JOLTS|inflation|leading index|Empire State|job cuts|online sales)\b/gi],
+  ['OIL', /\b(oil|crude|Brent|WTI|OPEC\+?|gasoline|natural gas|gold|silver|copper|SPR)\b/gi],
+  ['AI TRADE', /\b(AI|Nvidia|Anthropic|OpenAI|chips?|chipmakers?|semiconductors?|semis|Broadcom|AMD|Micron|CoreWeave|data.cent(?:er|re)s?|export controls?|GPUs?|TSMC|Oracle|Marvell)\b/gi],
+  ['OVERVIEW', /\b(Wall Street|S&P(?: 500)?|Dow|Nasdaq(?! ?-?100)|stocks|rall(?:y|ies)|sell-?off|record (?:close|high)|sectors?|VIX|futures|witching)\b/gi],
+];
+const CARD_TOPIC = t => /GEOPOL|HORMUZ/.test(t) ? 'GEOPOLITICS' : /FED|RATES/.test(t) ? 'FED' : /OIL|COMMOD/.test(t) ? 'OIL' : /AI/.test(t) && !/ASIA/.test(t) ? 'AI TRADE' : /EARN/.test(t) ? 'EARNINGS' : /GLOBAL|ASIA|EUROPE/.test(t) ? 'GLOBAL' : /DATA/.test(t) ? 'DATA' : /OVERVIEW/.test(t) ? 'OVERVIEW' : '';
+function newsTopic(n, have) {
+  const hits = (s, re) => new Set((String(s || '').match(re) || []).map(x => x.toLowerCase())).size;
+  let best = 'OVERVIEW', top = 0;
+  for (const [k, re] of NEWS_TOPICS) { if (!have.has(k)) continue; const first = String(n.head || '').search(re), v = hits(n.head, re) * 4 + (first >= 0 ? 3 - Math.min(3, first / 15) : 0) + hits(n.why, re) + hits(n.text, re) * 0.5; if (v > top) { top = v; best = k; } }
+  return best;
+}
+// A story inside its card: the headline; a click opens the text and its source links.
+const storyRow = n => `<details class="mb-st"><summary title="Click for the story">${esc(n.head)} <span class="mb-why">${esc(String(n.day || '').replace(/^\w{3} /, ''))}</span></summary><div>${esc(n.text)}</div><div class="mb-src">${blinks(n.src)}</div></details>`;
 function renderBrief() {
   const B = S.brief;
   if (!B) { body('brief').innerHTML = `<div class="empty">${esc(S.briefErr || 'Loading the morning brief…')}</div>`; return; }
@@ -1554,10 +1720,12 @@ function renderBrief() {
   items = joinFedRates(items);
   // The brief's short summary is the OVERVIEW card (user choice), in place of the longer overview bullets the brief also writes
   if (B.outlook && B.outlook.text) items = [{tag: 'OVERVIEW', rating: B.outlook.rating, why: '', text: B.outlook.text}, ...items.filter(it => it.tag !== 'OVERVIEW')];
+  // Top stories sit inside the card they fit (user choice: no separate Top News section)
+  const have = new Set(items.map(it => CARD_TOPIC(it.tag)).filter(Boolean)), stories = items.map(() => []);
+  for (const n of B.news || []) { const k = newsTopic(n, have), i = items.findIndex(it => CARD_TOPIC(it.tag) === k); if (items.length) stories[i < 0 ? 0 : i].push(n); }
   const calCols = todayEvents().length ? 2 : 1;   // today's calendar is 2 wide when there are events to list
   h += weekCals(B);
-  h += `<div class="mb-grid">${todayCalCard(B)}${items.map((it, i) => `<div class="mb-card${lastWide(i, items.length, calCols)}"><div class="hd"><span class="mb-tag">${i + 2}. ${esc(it.tag)}</span>${bchip(it.rating)}<span class="mb-why">${esc(it.why)}</span></div>${it.text ? `<div>${esc(it.text)}</div>` : ''}${(it.bullets || []).length ? `<ul class="mb-pts">${it.bullets.map(b => Array.isArray(b) ? `<li><b>${esc(b[0])}:</b> ${esc(b[1])}</li>` : `<li>${esc(b)}</li>`).join('')}</ul>` : ''}</div>`).join('')}</div>`;
-  if (B.news && B.news.length) h += bfixed(`TOP NEWS (${B.news.length})`, `<div class="mb-grid">${B.news.map((n, i) => `<div class="mb-card${lastWide(i, B.news.length, 0)}"><div class="hd">${bchip(n.rating)}<span class="mb-tag">${esc(n.day)}</span></div><div class="mb-head">${esc(n.head)}</div><div class="mb-why">${esc(n.why)}</div><div>${esc(n.text)}</div><div class="mb-src">${blinks(n.src)}</div></div>`).join('')}</div>`);
+  h += `<div class="mb-grid">${todayCalCard(B)}${items.map((it, i) => `<div class="mb-card${lastWide(i, items.length, calCols)}"><div class="hd"><span class="mb-tag">${i + 2}. ${esc(it.tag)}</span>${bchip(it.rating)}<span class="mb-why">${esc(it.why)}</span></div>${it.text ? `<div>${esc(it.text)}</div>` : ''}${(it.bullets || []).length ? `<ul class="mb-pts">${it.bullets.map(b => Array.isArray(b) ? `<li><b>${esc(b[0])}:</b> ${esc(b[1])}</li>` : `<li>${esc(b)}</li>`).join('')}</ul>` : ''}${stories[i].length ? `<div class="mb-sts">${stories[i].map(storyRow).join('')}</div>` : ''}</div>`).join('')}</div>`;
   if (isOn('econ')) renderEcon();   // the economy table lives in the Economy section
   if (isOn('earnings')) renderEarnings();   // the earnings recap lives in the Earnings section
   if (B.sources && B.sources.length) h += bmore('SOURCES', `<div class="mb-src" style="display:flex;flex-direction:column;gap:2px">${blinks(B.sources).replace(/<\/a>/g, '</a><br>')}</div>`);
