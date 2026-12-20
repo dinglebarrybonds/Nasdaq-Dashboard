@@ -16,7 +16,7 @@ Made by Dinglebarrybonds. Free to use. This is not investment advice.
 
   ![The earnings list with the Micron report opened](images/earnings.png)
 
-- **Breadth**: how many Nasdaq-100 stocks are above their 20, 50 and 200-day averages, with a 90-day history, and how many are above the previous day's high, below its low, or inside the range. It also shows where the index futures (NQ, ES, RTY, YM), gold, oil, the 10-year note, VIX futures and the dollar index sit against the same averages.
+- **Breadth**: how many Nasdaq-100 stocks are above their 20, 50 and 200-day averages, with a 90-day history, and how many are above the previous day's high, below its low, or inside the range. It also shows where the index futures (NQ, ES, RTY, YM), gold, oil, the 10-year note, VIX futures and the dollar index sit against the same averages and the previous day's range.
 
   ![The Breadth section](images/breadth.png)
 

@@ -193,7 +193,7 @@ header #nqUpd span{flex:1}
 <body>
 <header>
   <h1>Nasdaq-Dashboard</h1>
-  <span id="credit" title="Date of the latest dashboard update">Made by Dinglebarrybonds · updated <span id="updated">Dec 19, 2026</span> <span id="ver" data-build="41"></span></span>
+  <span id="credit" title="Date of the latest dashboard update">Made by Dinglebarrybonds · updated <span id="updated">Dec 20, 2026</span> <span id="ver" data-build="1"></span></span>
   <span id="srcBadge" class="badge loading">LOADING</span>
   <span id="asof"></span>
   <span id="progress"></span>
@@ -788,6 +788,11 @@ function frontContract(day = etDate()) {
     if (day < new Date(Date.UTC(y, m - 1, third - 4)).toISOString().slice(0, 10)) return contractOf(m, y);
   }
 }
+// The same symbol the futures history uses: the active contract, or /VX and /DX as they are.
+const futCandleSym = sym => {
+  const m = MACRO.find(x => x.symbol === sym);
+  return sym === '/VX' || sym === '/DX' || !m.contract ? sym : sym.slice(1) + (m.months ? rollContract(m) : frontContract()).code + (m.ex || (sym === '/YM' ? '.CBT' : '.CME'));
+};
 async function futuresHistory(sym) {
   const get = s => fetchJSON(CONFIG.YAHOO_PROXY + '/history/' + enc(s) + '?bars=' + CONFIG.BARS), m = MACRO.find(x => x.symbol === sym);
   if (sym === '/VX' || sym === '/DX') { const j = await get(sym); m.contract = j.contract || ''; return j; }
@@ -848,25 +853,33 @@ let rangeBusy = false;
 async function loadDayRanges() {
   if (rangeBusy || S.source === 'mock') return;
   const day = etDate(); if (!S.ranges || S.ranges.day !== day) { const old = load('dayRanges', null); S.ranges = old && old.day === day ? old : {day, rows: {}}; }
-  const need = STOCKS.filter(s => !S.ranges.rows[s]); if (!need.length) return;
+  const need = [...STOCKS, ...FUT_ROWS].filter(s => !S.ranges.rows[s]); if (!need.length) return;
   rangeBusy = true;
   try {
     await pool(need, CONFIG.FETCH_CONCURRENCY, async s => {
-      try { S.ranges.rows[s] = (await fetchJSON(CONFIG.YAHOO_PROXY + `/hourly/${enc(ySym(s))}?bars=5&tf=1d`)).candles.slice(-3).map(c => [etDate(new Date(c.t)), c.h, c.l]); } catch (e) { /* tried again at the next daily refresh */ }
+      try { S.ranges.rows[s] = (await fetchJSON(CONFIG.YAHOO_PROXY + `/hourly/${enc(s[0] === '/' ? futCandleSym(s) : ySym(s))}?bars=5&tf=1d`)).candles.slice(-3).map(c => [etDate(new Date(c.t)), c.h, c.l]); } catch (e) { /* tried again at the next daily refresh */ }
     });
     store('dayRanges', S.ranges);
   } finally { rangeBusy = false; }
   if (isOn('breadth')) renderSection('breadth');
 }
+function rangeOf(s) {   // {at: 'up' | 'down' | 'inside', h, l} or null when not known yet
+    const R = S.ranges && S.ranges.rows; if (!R || S.source === 'mock') return null;
+    const rows = R[s], c = S.daily[s]; if (!rows || !rows.length || !c || !c.length) return null;
+    const days = [rows.at(-1)[0]]; if (S.dailyLastT[s]) days.push(etDate(new Date(S.dailyLastT[s]))); if (s[0] !== '/' && c !== S.dailyBase[s] && new Date(etDate() + 'T12:00:00Z').getUTCDay() % 6) days.push(etDate());   // a live price is today's, except a Friday price still showing on the weekend
+    const day = days.sort().at(-1), y = rows.filter(x => x[0] < day).at(-1), p = c.at(-1); if (!y) return null;
+    return {at: p > y[1] ? 'up' : p < y[2] ? 'down' : 'inside', h: y[1], l: y[2]};
+}
 function rangeNow() {
-  const o = {up: 0, down: 0, inside: 0, n: 0}, R = S.ranges && S.ranges.rows; if (!R || S.source === 'mock') return o;
-  for (const s of STOCKS) {
-    const rows = R[s], c = S.daily[s]; if (!rows || !rows.length || !c || !c.length) continue;
-    const days = [rows.at(-1)[0]]; if (S.dailyLastT[s]) days.push(etDate(new Date(S.dailyLastT[s]))); if (c !== S.dailyBase[s] && new Date(etDate() + 'T12:00:00Z').getUTCDay() % 6) days.push(etDate());   // a live price is today's, except a Friday price still showing on the weekend
-    const day = days.sort().at(-1), y = rows.filter(x => x[0] < day).at(-1), p = c.at(-1); if (!y) continue;
-    o.n++; if (p > y[1]) o.up++; else if (p < y[2]) o.down++; else o.inside++;
-  }
+  const o = {up: 0, down: 0, inside: 0, n: 0};
+  for (const s of STOCKS) { const r = rangeOf(s); if (r) { o.n++; o[r.at]++; } }
   return o;
+}
+function rangePill(s, inv) {
+  const r = rangeOf(s); if (!r) return '<span class="pill na">—</span>';
+  const t = `Previous day: high ${fmtSym(s, r.h)}, low ${fmtSym(s, r.l)}`;
+  if (r.at === 'inside') return `<span class="pill na" title="${esc(t)}">INSIDE</span>`;
+  return `<span class="pill ${(r.at === 'up') !== !!inv ? 'up' : 'dn'}" title="${esc(t)}">${r.at === 'up' ? 'ABOVE PDH' : 'BELOW PDL'}</span>`;
 }
 function rangeCard() {
   const r = rangeNow(), w = v => r.n ? v / r.n * 100 : 0, col = (v, c, l) => `<div><div class="big ${c}">${r.n ? v : '—'}</div><div class="sub">${l}</div></div>`;
@@ -963,14 +976,14 @@ function renderMATable(id, syms, withWeight) {
   for (const s of syms) {
     const m = MACRO.find(x => x.symbol === s), inv = m ? m.inverse : false, st = stats(s);
     const label = m ? m.label : s, nm = nameOf(s) + (m && m.contract ? ' · ' + m.contract : '');
-    if (!st) { rows += `<tr title="${esc(nm)}: no data from the source for this symbol."><td class="sym">${esc(label)}</td><td class="l nm">${esc(nm)}</td>${withWeight ? `<td class="num">${fmt(WEIGHT[s], 2)}%</td>` : ''}<td colspan="6" class="d" style="text-align:center">no data</td></tr>`; continue; }
+    if (!st) { rows += `<tr title="${esc(nm)}: no data from the source for this symbol."><td class="sym">${esc(label)}</td><td class="l nm">${esc(nm)}</td>${withWeight ? `<td class="num">${fmt(WEIGHT[s], 2)}%</td>` : ''}<td colspan="7" class="d" style="text-align:center">no data</td></tr>`; continue; }
     const tip = `${nm} (${s}): last daily close ${fmtSym(s, st.last)}, ${pct(st.chg)} vs prior close. Pills show distance from the 20/50/200-day simple moving averages of daily closes${inv ? '. Colors are flipped: a rising ' + label + ' is usually bad for stocks' : ''}. Trend: UPTREND = above all three, DOWNTREND = below all three, otherwise MIXED.`;
     rows += `<tr title="${esc(tip)}"><td class="sym">${esc(label)}</td><td class="l nm">${esc(nm)}</td>${withWeight ? `<td class="num">${fmt(WEIGHT[s], 2)}%</td>` : ''}
       <td class="num">${fmtSym(s, st.last)}</td><td class="num ${cls(st.chg, inv)}">${pct(st.chg)}</td>
-      <td>${maPill(st.d20, inv)}</td><td>${maPill(st.d50, inv)}</td><td>${maPill(st.d200, inv)}</td><td>${trendTag(st.trend, inv)}</td></tr>`;
+      <td>${rangePill(s, inv)}</td><td>${maPill(st.d20, inv)}</td><td>${maPill(st.d50, inv)}</td><td>${maPill(st.d200, inv)}</td><td>${trendTag(st.trend, inv)}</td></tr>`;
   }
   const el = document.getElementById(id === 'top' ? 'breadthTop' : 'breadthFut'); if (!el) return;
-  el.innerHTML = `<table><thead><tr><th>SYM</th><th class="l">NAME</th>${withWeight ? '<th>WEIGHT</th>' : ''}<th>LAST</th><th>1D %</th><th>vs 20-DAY MA</th><th>vs 50-DAY MA</th><th>vs 200-DAY MA</th><th>TREND</th></tr></thead><tbody>${rows}</tbody></table>`;
+  el.innerHTML = `<table><thead><tr><th>SYM</th><th class="l">NAME</th>${withWeight ? '<th>WEIGHT</th>' : ''}<th>LAST</th><th>1D %</th><th title="Latest price against the previous day's high (PDH) and low (PDL)">vs PREV DAY</th><th>vs 20-DAY MA</th><th>vs 50-DAY MA</th><th>vs 200-DAY MA</th><th>TREND</th></tr></thead><tbody>${rows}</tbody></table>`;
   const n = t => syms.filter(s => stats(s)?.trend === t).length, up = n('UPTREND'), dn = n('DOWNTREND'), ts = document.getElementById(id === 'top' ? 'topSummary' : 'futSummary');
   if (ts) ts.textContent = id === 'fut' ? 'daily, delayed · VX and DXY colors are flipped: rising is red (usually bad for stocks)' : `${up} uptrend · ${dn} downtrend · ${syms.length - up - dn} mixed`;
 }

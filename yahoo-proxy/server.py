@@ -275,6 +275,39 @@ def get_vx_history(bars):
     return {**hit, "closes": hit["closes"][-bars:], "stale": False}
 
 
+def get_vx_candles(bars):
+    """Daily open/high/low/close of the front-month VIX future, from Cboe's file for that contract."""
+    hit = cache_get("vxc", 900)
+    if hit is None:
+        now = to_et(int(time.time() * 1000))
+        y, m = now.year, now.month
+        if vx_expiry(y, m) <= datetime(now.year, now.month, now.day):
+            y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+        exp, raw = vx_expiry(y, m), None
+        for d in (exp, exp - timedelta(days=1)):
+            try:
+                raw = http_get(VX_URL % d.strftime("%Y-%m-%d")).decode("utf-8", "replace")
+                break
+            except urllib.error.HTTPError as e:
+                if e.code not in (403, 404):
+                    raise
+        hit = []
+        for line in (raw or "").splitlines():
+            f = line.split(",")
+            if len(f) > 6 and re.match(r"\d{4}-\d\d-\d\d$", f[0]):
+                try:
+                    o, h, l, c = (float(x) for x in f[2:6])
+                except ValueError:
+                    continue
+                if min(o, h, l, c) > 0:
+                    t = datetime.strptime(f[0], "%Y-%m-%d").replace(hour=20, tzinfo=timezone.utc)
+                    hit.append({"t": int(t.timestamp() * 1000), "o": o, "h": h, "l": l, "c": c, "v": 0})
+        if not hit:
+            raise ValueError("no VIX futures candles in the Cboe file")
+        cache_put("vxc", hit)
+    return {"candles": hit[-bars:], "source": "cboe"}
+
+
 # ---------- intraday ----------
 def one_minute_rows(ysym):
     key = f"1m:{ysym}"
@@ -393,6 +426,8 @@ def get_hourly(sym, bars, tf):
         tf = "1d"
     if tf not in TF_PLAN:
         raise ValueError(f"bad tf {tf}")
+    if tf == "1d" and urllib.parse.unquote(sym).strip().upper() == "/VX":
+        return get_vx_candles(bars)
     ysym = yahoo_symbol(sym)
     rng, interval, agg = TF_PLAN[tf]
     key = f"c:{ysym}:{tf}"
