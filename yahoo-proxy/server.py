@@ -22,6 +22,7 @@ import urllib.parse
 import urllib.request
 import urllib.error
 import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -187,6 +188,53 @@ def get_history(sym, bars):
             else:
                 raise
     return {"closes": hit["closes"][-bars:], "lastT": hit["lastT"], "stale": hit.get("stale", False)}
+
+
+def get_histories(syms, bars):
+    """Daily closes for many symbols at once: Yahoo sends up to 20 per request, so 110 symbols take about 6
+    requests instead of 110. Anything the batch misses is fetched one at a time, as /history does."""
+    out, errors, need = {}, {}, {}
+    for s in syms:
+        ys = yahoo_symbol(s)
+        hit = None if s.strip().upper() == "/VX" else cache_get(f"hist:{ys}", TTL_DAILY)
+        if hit:
+            out[s] = {"closes": hit["closes"][-bars:], "lastT": hit["lastT"], "stale": hit.get("stale", False)}
+        elif s.strip().upper() != "/VX":
+            need.setdefault(ys, []).append(s)
+
+    def batch(chunk):
+        q = urllib.parse.urlencode({"symbols": ",".join(chunk), "range": "2y", "interval": "1d"})
+        with _yahoo_sem:
+            for host in ("query1.finance.yahoo.com", "query2.finance.yahoo.com"):
+                try:
+                    return json.loads(http_get(f"https://{host}/v8/finance/spark?{q}"))
+                except Exception:
+                    pass
+        return {}
+
+    keys = list(need)
+    with ThreadPoolExecutor(4) as ex:
+        for data in ex.map(batch, [keys[i:i + 20] for i in range(0, len(keys), 20)]):
+            for ys, d in (data or {}).items():
+                if ys not in need or not isinstance(d, dict):
+                    continue
+                rows = [(t, c) for t, c in zip(d.get("timestamp") or [], d.get("close") or []) if c is not None]
+                if len(rows) < 2:
+                    continue
+                hit = {"closes": [c for _, c in rows], "lastT": rows[-1][0] * 1000}
+                cache_put(f"hist:{ys}", hit)
+                for s in need.pop(ys):
+                    out[s] = {"closes": hit["closes"][-bars:], "lastT": hit["lastT"], "stale": False}
+    rest = [s for l in need.values() for s in l]   # /VX (slow Cboe file) is left out: ask /history for it, so it does not hold up the rest
+
+    def one(s):
+        try:
+            out[s] = get_history(s, bars)
+        except Exception as e:
+            errors[s] = str(e)
+    with ThreadPoolExecutor(6) as ex:
+        list(ex.map(one, rest))
+    return {"results": out, "errors": errors, "batched": len(syms) - len(rest)}
 
 
 # ---------- VIX futures (Yahoo has no history for them; Cboe publishes each contract's daily settlements) ----------
@@ -710,6 +758,8 @@ class Handler(BaseHTTPRequestHandler):
                 out = {"ok": True, "source": "yahoo"}
             elif ep == "history":
                 out = get_history(sym, int(q("bars", "300")))
+            elif ep == "histories":
+                out = get_histories([s for s in q("symbols", "").split(",") if s][:300], int(q("bars", "300")))
             elif ep == "intraday":
                 out = get_intraday(sym, int(q("bars", "400")), int(q("tf", "2")))
             elif ep == "hourly":

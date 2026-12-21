@@ -194,7 +194,7 @@ header #nqUpd span{flex:1}
 <body>
 <header>
   <h1>Nasdaq-Dashboard</h1>
-  <span id="credit" title="Date of the latest dashboard update">Made by Dinglebarrybonds · updated <span id="updated">Dec 21, 2026</span> <span id="ver" data-build="1"></span></span>
+  <span id="credit" title="Date of the latest dashboard update">Made by Dinglebarrybonds · updated <span id="updated">Dec 21, 2026</span> <span id="ver" data-build="2"></span></span>
   <span id="srcBadge" class="badge loading">LOADING</span>
   <span id="asof"></span>
   <span id="progress"></span>
@@ -819,8 +819,11 @@ async function loadDaily() {
   const syms = [...MACRO.map(m => m.symbol), ...STOCKS];
   const out = {}; let done = 0, failed = [], lastT = 0;
   $('#srcBadge').className = 'badge loading'; $('#srcBadge').textContent = 'LOADING';
+  // newer helpers send many symbols in one answer (much faster); older ones and the live sources answer one at a time
+  let many = {};
+  try { many = (await fetchJSON(api('/histories?bars=' + CONFIG.BARS + '&symbols=' + syms.filter(s => !FUT_ROWS.includes(s) && s !== '/VX').map(enc).join(',')), 60000)).results || {}; } catch (e) { /* not available: one at a time */ }
   await pool(syms, CONFIG.FETCH_CONCURRENCY, async (s) => {
-    try { const j = FUT_ROWS.includes(s) ? await futuresHistory(s) : await fetchJSON(api('/history/' + enc(s) + '?bars=' + CONFIG.BARS)); out[s] = j.closes; S.dailyLastT[s] = j.lastT; if (j.lastT > lastT && !s.startsWith('/') && !s.startsWith('$')) lastT = j.lastT; }
+    try { const j = many[s] || (FUT_ROWS.includes(s) ? await futuresHistory(s) : await fetchJSON(api('/history/' + enc(s) + '?bars=' + CONFIG.BARS))); out[s] = j.closes; S.dailyLastT[s] = j.lastT; if (j.lastT > lastT && !s.startsWith('/') && !s.startsWith('$')) lastT = j.lastT; }
     catch (e) { out[s] = null; failed.push(s); }
     done++; $('#progress').textContent = `loading daily bars ${done}/${syms.length}…`;
   });
@@ -2197,9 +2200,10 @@ async function refreshEverything() {
   try {
     const u = await appCheck();   // first, so a new page never loads while the price helper is busy
     if (u && u.pages === 'new') return;
+    if (u && u.app === 'ready' && /Mac/.test(navigator.platform)) toast(`App version ${u.version} is out. Click Download in the blue bar at the top, then drag the new app into Applications.`, 'up', 15000);
     await Promise.all([refreshAll(), loadBrief(), loadMacroStrip()]);
     if (!u) toast('Data refreshed.');
-    else if (u.app === 'ready') toast(`Data refreshed. App version ${u.version} is ready: click Restart now at the top.`, 'up', 12000);
+    else if (u.app === 'ready') toast(/Mac/.test(navigator.platform) ? 'Data refreshed.' : `Data refreshed. App version ${u.version} is ready: click Restart now at the top.`, 'up', 12000);
     else if (u.app === 'downloading') toast(`Data refreshed. App version ${u.version} is downloading. A bar appears at the top when it is ready.`, 'up', 12000);
     else if (u.pages === 'error' || u.app === 'error') toast('Data refreshed, but the update check did not work. Try again in a few minutes.', 'down');
     else toast('Data refreshed. The dashboard is up to date.');

@@ -1,3 +1,10 @@
+## What's new in 1.4.2
+
+- Prices load much faster when the app opens and when you click **Refresh**.
+- On a Mac, **Refresh** now tells you right away when a new version is out.
+
+**Updating on a Mac:** download the new file, then drag Nasdaq Dashboard into Applications and choose **Replace**. On Windows the app updates itself.
+
 ## How to install (Windows)
 
 1. Under **Assets** below, download the file with **Windows-Setup** in its name. You don't need the "Source code" files.

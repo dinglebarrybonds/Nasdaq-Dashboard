@@ -1,7 +1,7 @@
 {
   "name": "nq-dashboard",
   "productName": "Nasdaq Dashboard",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "description": "A tool for market prep and intraday monitoring focused on the Nasdaq 100.",
   "author": "Dinglebarrybonds",
   "main": "main.js",
