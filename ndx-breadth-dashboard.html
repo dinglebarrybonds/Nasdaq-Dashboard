@@ -159,6 +159,7 @@ details.mb-more>div{padding:6px 10px 10px}
 /* morning brief: 3 cards wide (user choice); the last card stretches so no row ends with a gap */
 @media (min-width:1100px){.mb-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.mb-grid>.w2{grid-column:span 2}.mb-grid>.w3{grid-column:span 3}.mb-calcard.solo{grid-column:span 1}}
 .mb-sts{margin-top:6px;border-top:1px solid var(--line);padding-top:4px} .mb-st{margin:2px 0} .mb-st summary{cursor:pointer;font-weight:600} .mb-st summary .mb-why{font-weight:400;font-size:11px;white-space:nowrap} .mb-st>div{margin:2px 0 4px 14px}
+.mb-top summary{cursor:pointer;list-style:none}.mb-top summary::-webkit-details-marker{display:none}.mb-top summary:hover b{color:#9cc2ff}.mb-top .mb-why{font-size:11px;white-space:nowrap}.mb-top>div{margin:2px 0 4px}
 ul.mb-pts{margin:3px 0 0 16px;padding:0} ul.mb-pts li{margin:1px 0}
 /* toast */
 #toasts{position:fixed;right:12px;bottom:12px;display:flex;flex-direction:column;gap:6px;z-index:100;max-width:420px}
@@ -193,7 +194,7 @@ header #nqUpd span{flex:1}
 <body>
 <header>
   <h1>Nasdaq-Dashboard</h1>
-  <span id="credit" title="Date of the latest dashboard update">Made by Dinglebarrybonds · updated <span id="updated">Dec 20, 2026</span> <span id="ver" data-build="1"></span></span>
+  <span id="credit" title="Date of the latest dashboard update">Made by Dinglebarrybonds · updated <span id="updated">Dec 21, 2026</span> <span id="ver" data-build="1"></span></span>
   <span id="srcBadge" class="badge loading">LOADING</span>
   <span id="asof"></span>
   <span id="progress"></span>
@@ -1918,7 +1919,7 @@ function earnFit() {
 function earningsFromBrief(R) {
   const list = earnList(R); if (!list.length) return '<div class="empty">No large company has reported yet this quarter.</div>';
   earnMoves(list);
-  return earnTable(list) + (R.sources && R.sources.length ? `<div class="mb-src">${blinks(R.sources)}</div>` : '');
+  return earnTable(list) + (R.sources && R.sources.length ? `<details class="mb-foot" style="margin-top:4px"><summary title="Click to show the sources"><u>Sources (${R.sources.length})</u></summary><div class="mb-src">${blinks(R.sources)}</div></details>` : '');
 }
 function renderEarnings() {
   const R = S.brief && S.brief.earnings;
@@ -2074,11 +2075,19 @@ const CARD_TOPIC = t => /GEOPOL|HORMUZ/.test(t) ? 'GEOPOLITICS' : /FED|RATES/.te
 function newsTopic(n, have) {
   const hits = (s, re) => new Set((String(s || '').match(re) || []).map(x => x.toLowerCase())).size;
   let best = 'OVERVIEW', top = 0;
-  for (const [k, re] of NEWS_TOPICS) { if (!have.has(k)) continue; const first = String(n.head || '').search(re), v = hits(n.head, re) * 4 + (first >= 0 ? 3 - Math.min(3, first / 15) : 0) + hits(n.why, re) + hits(n.text, re) * 0.5; if (v > top) { top = v; best = k; } }
-  return best;
+  for (const [k, re] of NEWS_TOPICS) { if (!have.has(k) && k !== 'GLOBAL') continue; const first = String(n.head || '').search(re), v = hits(n.head, re) * 4 + (first >= 0 ? 3 - Math.min(3, first / 15) : 0) + hits(n.why, re) + hits(n.text, re) * 0.5; if (v > top) { top = v; best = k; } }
+  return best === 'GLOBAL' && !have.has('GLOBAL') ? 'FED' : best;   // no GLOBAL card any more: central banks abroad go with Fed & rates
 }
 // A story inside its card: the headline; a click opens the text and its source links.
 const storyRow = n => `<details class="mb-st"><summary title="Click for the story">${esc(n.head)} <span class="mb-why">${esc(String(n.day || '').replace(/^\w{3} /, ''))}</span></summary><div>${esc(n.text)}</div><div class="mb-src">${blinks(n.src)}</div></details>`;
+// Last card, TOP NEWS (user choice, in place of GLOBAL): the brief's three highest-ranked stories as bullets with why they matter; a click opens the story.
+function topNewsCard(items, news) {
+  const top = news.slice(0, 3); if (!top.length) return items;
+  const at = items.findIndex(it => /GLOBAL/.test(it.tag)), out = at >= 0 ? at : items.findIndex(it => /MOVERS/.test(it.tag)), avg = top.reduce((s, n) => s + (RATE_SCORE[n.rating] || 0), 0) / top.length;
+  const rating = Object.keys(RATE_SCORE).sort((a, b) => Math.abs(RATE_SCORE[a] - avg) - Math.abs(RATE_SCORE[b] - avg))[0];
+  return [...items.filter((it, i) => i !== out), {tag: 'TOP NEWS', rating, why: '', top}];
+}
+const topBullet = n => `<li><details class="mb-top"><summary title="Click for the story"><b>${esc(n.head)}:</b> ${esc(n.why)} <span class="mb-why">${esc(String(n.day || '').replace(/^\w{3} /, ''))}</span></summary><div>${esc(n.text)}</div><div class="mb-src">${blinks(n.src)}</div></details></li>`;
 // The Earnings card lists companies (user choice): beat or miss on EPS and revenue, and how the stock reacted. Last two report days; same numbers as the Earnings section.
 function earnBullets(B) {
   const max = Date.parse(B.date) - 6 * 864e5, all = earnList(B.earnings).filter(x => Date.parse(x[0]) >= max && x[0] <= B.date), days = [...new Set(all.map(x => x[0]))].slice(0, 2), list = all.filter(x => days.includes(x[0])).slice(0, 8);
@@ -2147,12 +2156,13 @@ function renderBrief() {
   items = joinFedRates(items);
   // Card 2 is a quick prep for the day (user choice): the brief's outlook text, in place of the longer overview bullets it also writes
   if (B.outlook && B.outlook.text) items = [{tag: 'OVERVIEW', title: new Date(B.date + 'T12:00:00Z').getUTCDay() % 6 ? 'WHAT TO WATCH TODAY' : 'WHAT TO WATCH MONDAY', rating: B.outlook.rating, why: '', text: B.outlook.text}, ...items.filter(it => it.tag !== 'OVERVIEW')];
-  // Top stories sit inside the card they fit (user choice: no separate Top News section)
+  items = topNewsCard(items, B.news || []);
+  // The other stories sit inside the card they fit
   const have = new Set(items.map(it => CARD_TOPIC(it.tag)).filter(Boolean)), stories = items.map(() => []);
-  for (const n of B.news || []) { const k = newsTopic(n, have), i = items.findIndex(it => CARD_TOPIC(it.tag) === k); if (items.length) stories[i < 0 ? 0 : i].push(n); }
+  for (const n of (B.news || []).slice(3)) { const k = newsTopic(n, have), i = items.findIndex(it => CARD_TOPIC(it.tag) === k); if (items.length) stories[i < 0 ? 0 : i].push(n); }
   const calCols = todayEvents().length ? 2 : 1;   // today's calendar is 2 wide when there are events to list
   h += weekCals(B);
-  h += `<div class="mb-grid">${todayCalCard(B)}${items.map((it, i) => { const eb = CARD_TOPIC(it.tag) === 'EARNINGS' ? earnBullets(B) : it.tag === 'DATA' && it.text ? `<div>${esc(it.text)}</div>${dataBullets(B)}` : ''; return `<div class="mb-card${lastWide(i, items.length, calCols)}"><div class="hd"><span class="mb-tag">${i + 2}. ${esc(it.title || it.tag)}</span>${bchip(it.rating)}<span class="mb-why">${esc(it.why)}</span></div>${eb || (it.text ? `<div>${esc(it.text)}</div>` : '')}${!eb && (it.bullets || []).length ? `<ul class="mb-pts">${it.bullets.map(b => Array.isArray(b) ? `<li><b>${esc(b[0])}:</b> ${esc(b[1])}</li>` : `<li>${esc(b)}</li>`).join('')}</ul>` : ''}${stories[i].length ? `<div class="mb-sts">${stories[i].map(storyRow).join('')}</div>` : ''}</div>`; }).join('')}</div>`;
+  h += `<div class="mb-grid">${todayCalCard(B)}${items.map((it, i) => { const eb = it.top ? `<ul class="mb-pts">${it.top.map(topBullet).join('')}</ul>` : CARD_TOPIC(it.tag) === 'EARNINGS' ? earnBullets(B) : it.tag === 'DATA' && it.text ? `<div>${esc(it.text)}</div>${dataBullets(B)}` : ''; return `<div class="mb-card${lastWide(i, items.length, calCols)}"><div class="hd"><span class="mb-tag">${i + 2}. ${esc(it.title || it.tag)}</span>${bchip(it.rating)}<span class="mb-why">${esc(it.why)}</span></div>${eb || (it.text ? `<div>${esc(it.text)}</div>` : '')}${!eb && (it.bullets || []).length ? `<ul class="mb-pts">${it.bullets.map(b => Array.isArray(b) ? `<li><b>${esc(b[0])}:</b> ${esc(b[1])}</li>` : `<li>${esc(b)}</li>`).join('')}</ul>` : ''}${stories[i].length ? `<div class="mb-sts">${stories[i].map(storyRow).join('')}</div>` : ''}</div>`; }).join('')}</div>`;
   if (isOn('econ')) renderEcon();   // the economy table lives in the Economy section
   if (isOn('earnings')) renderEarnings();   // the earnings recap lives in the Earnings section
   if (B.sources && B.sources.length) h += bmore('SOURCES', `<div class="mb-src" style="display:flex;flex-direction:column;gap:2px">${blinks(B.sources).replace(/<\/a>/g, '</a><br>')}</div>`);
