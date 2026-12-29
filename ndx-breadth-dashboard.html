@@ -48,6 +48,7 @@ main{padding:10px;display:flex;flex-direction:column;gap:10px}
 .panel>.ph h2{margin:0;font-size:11.5px;letter-spacing:.07em;font-weight:700}
 .panel>.ph .st{color:var(--dim);font-size:11px;margin-left:auto}
 .panel>.pb{padding:10px}
+#sec-news{margin:10px 10px 0}#sec-news>.pb{padding:0}#newsView{display:flex;width:100%;background:#1b222c}#newsGrip{height:9px;cursor:ns-resize;background:var(--panel2);display:flex;align-items:center;justify-content:center;touch-action:none}#newsGrip::after{content:"";width:46px;height:3px;border-radius:2px;background:#4b5a70}#newsGrip:hover::after{background:#7db4ff}
 .empty{color:var(--dim);padding:8px}
 /* breadth cards */
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
@@ -194,7 +195,7 @@ header #nqUpd span{flex:1}
 <body>
 <header>
   <h1>Nasdaq-Dashboard</h1>
-  <span id="credit" title="Date of the latest dashboard update">Made by Dinglebarrybonds · updated <span id="updated">Dec 29, 2026</span> <span id="ver" data-build="3"></span></span>
+  <span id="credit" title="Date of the latest dashboard update">Made by Dinglebarrybonds · updated <span id="updated">Dec 29, 2026</span> <span id="ver" data-build="4"></span></span>
   <span id="srcBadge" class="badge loading">LOADING</span>
   <span id="asof"></span>
   <span id="progress"></span>
@@ -635,7 +636,10 @@ function mockCandles(sym) {
 /* =====================================================================
    Sections
    ===================================================================== */
+// LIVE NEWS (FinancialJuice, with the user's own sign-in) only exists in an app that can embed it; everywhere else the Live News button opens the website.
+const canEmbedNews = !!(window.nqApp && window.nqApp.news);
 const SECTIONS = [
+  ...(canEmbedNews ? [{id: 'news', title: 'LIVE NEWS · FINANCIALJUICE'}] : []),
   {id: 'brief',    title: 'MORNING BRIEF'},
   {id: 'econ',     title: 'ECONOMY'},
   {id: 'earnings', title: 'EARNINGS'},
@@ -644,7 +648,7 @@ const SECTIONS = [
   {id: 'levels',   title: 'LEVELS · TOP 12 NASDAQ-100 COMPANIES BY INDEX WEIGHT'},
   {id: 'alerts',   title: 'ALERTS'},
 ];
-const SHORT = {brief:'Morning brief', breadth:'Breadth',
+const SHORT = {news:'Live News', brief:'Morning brief', breadth:'Breadth',
   heat:'Leaders/laggards', alerts:'Alerts', levels:'Levels', econ:'Economy', earnings:'Earnings'};
 // Every section is open each time the dashboard starts (user choice). Hidden ones stay hidden only until it is closed (a Refresh/reload keeps them).
 let visible = null;
@@ -660,7 +664,7 @@ function buildSections() {
     b.onclick = () => toggleSection(s.id); bar.appendChild(b);
     const p = document.createElement('section'); p.className = 'panel'; p.id = 'sec-' + s.id;
     p.innerHTML = `<div class="ph"><h2>${esc(s.title)}</h2><span class="ext"></span><span class="st"></span></div><div class="pb"></div>`;
-    main.appendChild(p);
+    if (s.id === 'news') main.before(p); else main.appendChild(p);   // outside #main: moving it would reload the site and stop the voice
   }
   for (const [txt, ids] of [['all', () => SECTIONS.map(s => s.id)], ['none', () => []]]) {
     const b = document.createElement('button'); b.textContent = txt; b.className = 'allnone'; b.title = txt === 'all' ? 'Show every section' : 'Hide every section';
@@ -672,7 +676,7 @@ function buildSections() {
 function applySections() {
   const main = $('#main');
   for (const s of SECTIONS) { $('#sec-' + s.id).style.display = isOn(s.id) ? '' : 'none'; }
-  for (const s of SECTIONS) if (isOn(s.id)) main.appendChild($('#sec-' + s.id));   // page order always follows SECTIONS
+  for (const s of SECTIONS) if (isOn(s.id) && s.id !== 'news') main.appendChild($('#sec-' + s.id));   // page order always follows SECTIONS
   document.querySelectorAll('#sectionsBar button[data-id]').forEach(b => b.classList.toggle('on', isOn(b.dataset.id)));
 }
 function toggleSection(id) {
@@ -687,13 +691,39 @@ const ext = (id, html) => { $('#sec-' + id + ' .ext').innerHTML = html; };
 
 function renderSection(id) {
   try {
-    ({brief: renderBrief, breadth: renderBreadth,
+    ({news: renderNews, brief: renderBrief, breadth: renderBreadth,
      
       heat: renderHeat,
       alerts: renderAlerts, levels: renderLevels, econ: renderEcon, earnings: renderEarnings})[id]();
   } catch (e) { console.error(id, e); body(id).innerHTML = `<div class="empty">Error drawing this section: ${esc(e.message)}</div>`; }
 }
 const renderDaily = () => ['breadth', 'heat'].forEach(renderSection);
+
+/* Live News: FinancialJuice's own site inside the dashboard. It is loaded once and then left alone. */
+const NEWS_URL = 'https://www.financialjuice.com/home';
+function renderNews() {
+  if ($('#newsView')) return;
+  const b = body('news'), H = h => Math.round(Math.min(Math.max(h, 220), 1400));
+  b.innerHTML = `<webview id="newsView" src="${NEWS_URL}" partition="persist:financialjuice" allowpopups></webview><div id="newsGrip" title="Drag to make Live News taller or shorter"></div>`;
+  const v = $('#newsView'), grip = $('#newsGrip'); v.style.height = H(load('newsH', 460)) + 'px';
+  ext('news', '<button data-n="home" title="Load FinancialJuice again">Reload</button><button data-n="win" title="Open FinancialJuice in its own window too">Own window</button>');
+  $('#sec-news .ext').onclick = e => { const n = e.target.dataset.n; if (n === 'home') v.loadURL(NEWS_URL).catch(() => {}); else if (n === 'win') window.open(NEWS_URL, '_blank', 'noopener'); };
+  v.addEventListener('did-start-loading', () => status('news', 'loading…'));
+  v.addEventListener('did-stop-loading', () => { if ($('#sec-news .st').textContent === 'loading…') status('news', ''); });
+  v.addEventListener('did-fail-load', e => { if (e.isMainFrame && e.errorCode !== -3) status('news', 'could not load · check your internet and click Reload'); });
+  grip.onmousedown = ev => {
+    const y0 = ev.clientY, h0 = v.offsetHeight, cover = document.createElement('div'); ev.preventDefault();
+    cover.style.cssText = 'position:fixed;inset:0;z-index:99;cursor:ns-resize'; document.body.appendChild(cover);   // keeps the mouse with us while it passes over the site
+    const move = e => { if (!(e.buttons & 1)) return up(); v.style.height = H(h0 + e.clientY - y0) + 'px'; };
+    const up = () => { removeEventListener('mousemove', move); removeEventListener('mouseup', up); cover.remove(); store('newsH', v.offsetHeight); };
+    addEventListener('mousemove', move); addEventListener('mouseup', up);
+  };
+}
+function showNews() {   // the Live News button in the top row
+  if (!canEmbedNews) return window.open(NEWS_URL, '_blank', 'noopener');
+  if (!isOn('news')) toggleSection('news');
+  scrollTo({top: $('#sec-news').getBoundingClientRect().top + scrollY - $('header').offsetHeight - 6});
+}
 
 /* =====================================================================
    Daily data
@@ -999,14 +1029,23 @@ function heatColor(c) {
   const t = Math.min(Math.abs(c) / 3, 1);
   return c >= 0 ? `rgb(${Math.round(20 + 0 * t)},${Math.round(60 + 110 * t)},${Math.round(45 + 30 * t)})` : `rgb(${Math.round(70 + 150 * t)},${Math.round(40 - 10 * t)},${Math.round(45 - 10 * t)})`;
 }
-/* Advancers / decliners columns (above the heat map), sortable by market cap or % move */
+/* Impact on the index: index weight x today's % move = the part of the Nasdaq-100's own % move that came from this stock.
+   Shown in index points (x the index's previous close); in % until that close is known. */
+const impactOf = x => x.st && fin(x.st.chg) ? (x.w || 0) * x.st.chg / 100 : null;   // in % of the index
+const ndxPrev = () => S.macroLive?.['.NDX']?.b || load('ndxPrev', null);
+function impactTxt(p) { const n = ndxPrev(); return !fin(p) ? '—' : n ? (p >= 0 ? '+' : '') + (p / 100 * n).toFixed(1) : pct(p, 3); }
+function impactTip(x) {
+  const p = impactOf(x), n = ndxPrev(), q = stats('QQQ')?.prev; if (!fin(p)) return '';
+  return `${x.s}: ${fmt(x.w, 2)}% weight × ${pct(x.st.chg)} = ${pct(p, 3)} on the index` + (n ? `, about ${impactTxt(p)} NDX/NQ points` : '') + (q ? ` or ${p < 0 ? '-' : '+'}$${Math.abs(p / 100 * q).toFixed(2)} on QQQ` : '');
+}
+/* Advancers / decliners columns (above the heat map), sortable by market cap, % move or index impact */
 function capOf(sym) {   // $B: live from Webull when available (other sources: from the brief), else the morning brief's; otherwise null
   const q = S.live && S.live.quotes && S.live.quotes[sym];
   if (q && q.mcap) return q.mcap / 1e9;
   const it = S.brief && S.brief.caps && S.brief.caps.items && S.brief.caps.items.find(c => c[0] === sym);
   return it ? +it[1] : null;
 }
-// sort state: {k: 'sym'|'name'|'last'|'move'|'cap', rev: bool}; default = biggest movers first
+// sort state: {k: 'sym'|'name'|'last'|'move'|'impact'|'cap', rev: bool}; default = biggest movers first
 function adSortState() {
   const v = load('adSort', null);
   if (v && typeof v === 'object' && v.k) return v;
@@ -1023,6 +1062,7 @@ function adColumnsHTML(list) {
     name: (a, b) => nameOf(a.s).localeCompare(nameOf(b.s)),
     last: (a, b) => (b.st.last ?? 0) - (a.st.last ?? 0),
     cap: (a, b) => size(b) - size(a),
+    impact: (a, b) => Math.abs(impactOf(b)) - Math.abs(impactOf(a)),   // biggest push up / biggest drag first
   };
   const sortIt = (arr, isDec) => {
     const c = st.k === 'move' ? (isDec ? (a, b) => a.st.chg - b.st.chg : (a, b) => b.st.chg - a.st.chg) : cmp[st.k] || cmp.cap;
@@ -1030,11 +1070,12 @@ function adColumnsHTML(list) {
   };
   sortIt(adv, false); sortIt(dec, true);
   const capTxt = x => { const c = capOf(x.s); return c != null ? (c >= 1000 ? '$' + (c / 1000).toFixed(2) + 'T' : '$' + Math.round(c) + 'B') : fmt(x.w, 2) + '%'; };
-  const rows = arr => arr.length ? arr.map(x => `<tr title="${esc(nameOf(x.s))}"><td class="l"><b>${x.s}</b></td><td class="l d nm">${esc(nameOf(x.s))}</td><td class="num">${fpx(x.st.last)}</td><td class="num ${cls(x.st.chg)}">${pct(x.st.chg)}</td><td class="num d">${capTxt(x)}</td></tr>`).join('') : '<tr><td class="l d">none</td></tr>';
+  const rows = arr => arr.length ? arr.map(x => `<tr title="${esc(nameOf(x.s))}"><td class="l"><b>${x.s}</b></td><td class="l d nm">${esc(nameOf(x.s))}</td><td class="num">${fpx(x.st.last)}</td><td class="num ${cls(x.st.chg)}">${pct(x.st.chg)}</td><td class="num ${cls(x.st.chg)}" title="${esc(impactTip(x))}">${impactTxt(impactOf(x))}</td><td class="num d">${capTxt(x)}</td></tr>`).join('') : '<tr><td class="l d">none</td></tr>';
   const th = (k, label, l) => `<th class="adth${l ? ' l' : ''}${st.k === k ? ' on' : ''}" data-k="${k}" title="Sort by ${label.toLowerCase()} (click again to reverse)">${label}${st.k === k ? (st.rev ? ' ▲' : ' ▼') : ''}</th>`;
-  const head = `<tr>${th('sym', 'SYM', 1)}${th('name', 'NAME', 1)}${th('last', 'LAST')}${th('move', '1D %')}${th('cap', haveCaps ? 'MKT CAP' : 'WEIGHT')}</tr>`;
-  const col = (title, arr, c) => `<div class="adcol"><h3><span class="${c}">${title}</span><span class="adn ${c}">${arr.length}</span></h3><div class="lst"><table><thead>${head}</thead><tbody>${rows(arr)}</tbody></table></div></div>`;
-  return `<div class="adsort">Sort by <button data-k="cap" class="${st.k === 'cap' ? 'on' : ''}">Market cap</button><button data-k="move" class="${st.k === 'move' ? 'on' : ''}">% move</button><span style="margin-left:8px">or click any column header · click again to reverse</span></div>
+  const head = `<tr>${th('sym', 'SYM', 1)}${th('name', 'NAME', 1)}${th('last', 'LAST')}${th('move', '1D %')}${th('impact', ndxPrev() ? 'IMPACT (PTS)' : 'IMPACT')}${th('cap', haveCaps ? 'MKT CAP' : 'WEIGHT')}</tr>`;
+  const sum = arr => arr.reduce((a, x) => a + (impactOf(x) || 0), 0);
+  const col = (title, arr, c) => `<div class="adcol"><h3><span class="${c}">${title}</span><span class="d" style="font-weight:400;letter-spacing:0;margin:0 auto 0 12px" title="Their index impacts added together (weight × move)">together <b class="${c}">${impactTxt(sum(arr))}</b>${ndxPrev() ? ' index points' : ''}</span><span class="adn ${c}">${arr.length}</span></h3><div class="lst"><table><thead>${head}</thead><tbody>${rows(arr)}</tbody></table></div></div>`;
+  return `<div class="adsort">Sort by <button data-k="cap" class="${st.k === 'cap' ? 'on' : ''}">Market cap</button><button data-k="move" class="${st.k === 'move' ? 'on' : ''}">% move</button><button data-k="impact" class="${st.k === 'impact' ? 'on' : ''}" title="Index weight × today's % move: how many Nasdaq-100 points each stock added or took away">Index impact</button><span style="margin-left:8px">or click any column header · click again to reverse</span></div>
     <div class="adcols">${col('ADVANCERS', adv, 'g')}${col('DECLINERS', dec, 'r')}</div>`;
 }
 /* ---------- live prices (Alpaca, Webull, Schwab) on top of the daily closes ---------- */
@@ -1123,7 +1164,7 @@ async function loadMacroStrip() {
   macroBusy = true;
   try {
     const live = await liveMacro().catch(e => { console.warn('Live VIX/10Y/DXY unavailable, using Yahoo', e); return {}; });
-    S.macroLive = live; S.macroLiveT = Date.now();
+    const hadPrev = ndxPrev(); S.macroLive = live; S.macroLiveT = Date.now();
     let nLive = 0, nOld = 0;
     const out = await Promise.all(MSTRIP.map(async m => {
       try {
@@ -1136,6 +1177,7 @@ async function loadMacroStrip() {
           nOld++;
         }
         const {a, b} = q, d = Math.abs(a - b);
+        if (m.live === '.NDX') store('ndxPrev', b);   // turns index impact into points
         return `<span class="mi" title="${m.name}: ${m.fmt(a)} vs previous close ${m.fmt(b)}${q.when ? ' · last data ' + esc(q.when) : ''} · ${q.old ? 'Yahoo, delayed' : 'CNBC, real-time'}. ${m.up ? 'Green = rising' : 'Red = rising (usually a headwind for stocks)'}.">${''
           }<b>${m.label}</b><span class="v">${m.fmt(a)}</span><span class="c ${d < 1e-9 ? 'd' : (a > b) === !!m.up ? 'g' : 'r'}">${m.chg(a, b)}</span></span>`;
       } catch (e) { return `<span class="mi" title="${m.name}: no data"><b>${m.label}</b><span class="d">—</span></span>`; }
@@ -1145,6 +1187,7 @@ async function loadMacroStrip() {
     el.querySelectorAll('.mset').forEach(s => { s.innerHTML = out.join(''); });   // only the prices are replaced, so a running scroll doesn't jump
     el.querySelector('.note').textContent = nLive && nOld ? 'some prices delayed' : nLive ? 'real-time · CNBC' : 'delayed · Yahoo';
     fitMacroStrip();
+    if (!hadPrev && ndxPrev() && isOn('heat') && Object.keys(S.daily).length) renderHeat();
   } finally { macroBusy = false; }
 }
 
@@ -2272,7 +2315,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('#popAlerts').checked = load('popAlerts', true);
   $('#popAlerts').onchange = e => store('popAlerts', e.target.checked);
   $('#refreshBtn').onclick = refreshEverything;
-  $('#newsBtn').onclick = () => window.open('https://www.financialjuice.com/home', '_blank', 'noopener');   // the desktop app opens this in its own Live News window
+  $('#newsBtn').onclick = showNews;
   $('#sourceSel').value = S.pref; drawDefault();
   $('#sourceSel').onchange = e => chooseSource(e.target.value);
   $('#connectBtn').onclick = () => openConn(); $('#connX').onclick = closeConn;
