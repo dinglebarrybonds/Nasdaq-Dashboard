@@ -104,7 +104,7 @@ th.adth.on{color:#60a5fa}
 #sec-levels .ext{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.lgridpick,.lview,.lticks{display:inline-flex;gap:3px;flex-wrap:wrap}.lview{padding-right:10px;border-right:1px solid var(--line)}.lgone{margin-right:12px}
 #sec-levels .ext button{font-size:10.5px;padding:1px 7px}#sec-levels .ext button.on{background:#1f2a3a;border-color:#35507a}
 .ladd{display:inline-flex;gap:3px}.ladd input{background:var(--panel2);border:1px solid var(--line);border-radius:4px;color:#fff;font:inherit;font-size:12px;padding:2px 7px;text-transform:uppercase}.ladd input::placeholder{text-transform:none;color:var(--dim)}
-.lcard .wt{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lcard .tfs{flex:none}.lcard .lrm{flex:none;font-size:12px;line-height:1;padding:2px 6px}.lcard .lrm:first-of-type{margin-left:0}.lcard .d+.lrm,.lcard .wt+.lrm{margin-left:auto}
+.lcard .wt{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lcard .tfs{flex:none}.lcard .lrm{flex:none;font-size:12px;line-height:1;padding:2px 6px}.lcard .lrm:first-of-type{margin-left:0}.lcard .d+.lrm,.lcard .ltag+.lrm{margin-left:auto}.lcard .ltag{display:inline-flex;gap:6px;flex:none}.lcard .wt.chg{font-weight:700;overflow:visible}@media(max-width:1700px){.lgrid.tight .top{gap:4px}.lgrid.tight .tfs{gap:1px}.lgrid.tight .tfs button{padding-left:3px;padding-right:3px}.lgrid.tight .top:has(.tfs) :is(.wt:not(.chg),.d){display:none}.lgrid.tight .lrm{padding:2px 4px}}.lcard .wt.chg.g{color:var(--green)}.lcard .wt.chg.r{color:var(--red)}
 .lcard .ltk{background:none;border:0;border-bottom:1px dashed #4b5a70;border-radius:0;padding:0;color:inherit;font-size:inherit;line-height:inherit;cursor:pointer;flex:none}.lcard .ltk:hover{color:#7db4ff;border-color:#7db4ff;background:none}
 .lcard .ltke{width:78px;flex:none;background:#0d1117;border:1px solid #35507a;border-radius:3px;color:#fff;font:700 12px var(--mono);padding:1px 5px;text-transform:uppercase}
 .lcard .tfs button{font-size:10.5px;padding:1px 6px}.lgrid.tight .tfs button{padding:1px 3.5px}.lgrid.tight .top{gap:4px}
@@ -195,7 +195,7 @@ header #nqUpd span{flex:1}
 <body>
 <header>
   <h1>Nasdaq-Dashboard</h1>
-  <span id="credit" title="Date of the latest dashboard update">Made by Dinglebarrybonds · updated <span id="updated">Dec 29, 2026</span> <span id="ver" data-build="4"></span></span>
+  <span id="credit" title="Date of the latest dashboard update">Made by Dinglebarrybonds · updated <span id="updated">Dec 29, 2026</span> <span id="ver" data-build="5"></span></span>
   <span id="srcBadge" class="badge loading">LOADING</span>
   <span id="asof"></span>
   <span id="progress"></span>
@@ -867,6 +867,7 @@ async function loadDaily() {
   S.dailyBase = out; S.daily = {...out}; S.dailyT = Date.now(); applyLive(); setBadge();
   $('#asof').innerHTML = 'as of ' + new Date().toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'}) + '<span class="wide"> · daily bar ' + (lastT ? new Date(lastT).toLocaleDateString('en-US', {month: 'short', day: 'numeric'}) : '?') + '</span>';
   renderDaily();
+  if (isOn('levels')) shownSyms().forEach(drawLevelTag);
   loadDayRanges();
 }
 
@@ -1035,7 +1036,7 @@ const impactOf = x => x.st && fin(x.st.chg) ? (x.w || 0) * x.st.chg / 100 : null
 const ndxPrev = () => S.macroLive?.['.NDX']?.b || load('ndxPrev', null);
 function impactTxt(p) { const n = ndxPrev(); return !fin(p) ? '—' : n ? (p >= 0 ? '+' : '') + (p / 100 * n).toFixed(1) : pct(p, 3); }
 function impactTip(x) {
-  const p = impactOf(x), n = ndxPrev(), q = stats('QQQ')?.prev; if (!fin(p)) return '';
+  const p = impactOf(x), n = ndxPrev(), qb = closesOf('QQQ'), q = qb ? qb.c[qb.c.length - 2] : null; if (!fin(p)) return '';
   return `${x.s}: ${fmt(x.w, 2)}% weight × ${pct(x.st.chg)} = ${pct(p, 3)} on the index` + (n ? `, about ${impactTxt(p)} NDX/NQ points` : '') + (q ? ` or ${p < 0 ? '-' : '+'}$${Math.abs(p / 100 * q).toFixed(2)} on QQQ` : '');
 }
 /* Advancers / decliners columns (above the heat map), sortable by market cap, % move or index impact */
@@ -1477,7 +1478,7 @@ const weeklyCandles = async s => (await fetchJSON(CONFIG.YAHOO_PROXY + `/hourly/
 async function loadLevelSym(s, draw = true) {
   const tf = levelTF();
   try {
-    const cs = await fetchCandles(s, tf);
+    const [cs] = await Promise.all([fetchCandles(s, tf), loadLevelBase(s)]);
     if (levelTF() !== tf) return;   // another time frame was picked while this one loaded
     const v = viewOf(s), was = S.candles[s];
     if (v && v.off < 0 && was && was.cs && was.cs.length) { const t = was.cs[was.cs.length - 1].t; v.off -= cs.filter(c => c.t > t).length; }   // a chart dragged into the past stays where it is
@@ -1553,11 +1554,31 @@ function levelSVG(s) {
   if (G.moved) g += `<g class="lreset"><title>Back to the normal view</title><rect x="4" y="4" width="44" height="16" rx="3" fill="#1f2a3a" stroke="#35507a"/><text x="26" y="15.5" fill="#c9d4e3" font-size="10.5" text-anchor="middle">Reset</text></g>`;
   return `<svg data-sym="${esc(s)}" viewBox="0 0 ${W} ${H}">${g}</svg>`;
 }
+// Today's % change next to each ticker: the chart's last price against the close of the session before it.
+const lvBase = {};   // daily closes of chart tickers that are not in the daily table (ETFs, own tickers)
+async function loadLevelBase(s) {
+  if (S.dailyBase && S.dailyBase[s] || S.source === 'mock') return;
+  try { const j = await fetchJSON(CONFIG.YAHOO_PROXY + '/history/' + enc(ySym(s)) + '?bars=3', 20000); if ((j.closes || []).length > 1) lvBase[s] = {c: j.closes, t: j.lastT}; } catch (e) { /* no change shown, or the last known one */ }
+}
+function closesOf(s) { const d = S.dailyBase && S.dailyBase[s]; return d && d.length > 1 ? {c: d, t: S.dailyLastT[s]} : lvBase[s] || null; }
+function levelChg(s) {
+  const b = closesOf(s), d = S.candles[s]; if (!b || !b.t || !d || !d.cs || !d.cs.length) return null;
+  const k = d.cs[d.cs.length - 1], last = etDate(new Date(b.t)), now = etSession();
+  const day = d.tf === '1w' ? (now === 'open' || now === 'after-hours' ? etDate() : last) : etDate(new Date(k.t + (d.tf === '1d' ? 6 * 3600e3 : 0)));   // some sources stamp daily candles at midnight
+  const n = b.c.length, prev = last < day ? b.c[n - 1] : b.c[n - 2], px = last > day ? b.c[n - 1] : k.c;
+  return prev > 0 ? (px / prev - 1) * 100 : null;
+}
+function levelTag(s) {
+  const r = RANKED.indexOf(s), p = levelChg(s);
+  return (r < 0 ? '' : `<span class="wt" title="Number ${r + 1} in the Nasdaq-100 by index weight: ${fmt(WEIGHT[s], 2)}%${ESTIMATED.has(s) ? ' (estimate, no published weight yet)' : weightDate ? ' as of ' + weightDate : ''}">#${r + 1}</span>`)
+    + (fin(p) ? `<span class="wt chg ${cls(p, s === '$VIX')}" title="Change from the previous close${s === '$VIX' ? '. Red = rising (usually a headwind for stocks)' : ''}">${pct(p)}</span>` : '');
+}
+const drawLevelTag = s => { const e = document.querySelector(`.lcard[data-sym="${CSS.escape(s)}"] .ltag`); if (e) e.innerHTML = levelTag(s); };
 function drawLevelCard(s) {
   const el = document.querySelector(`.lcard[data-sym="${CSS.escape(s)}"]`); if (!el) { if (shownSyms().includes(s)) renderLevels(); return; }
   const tf = levelTF();
   el.querySelectorAll('.tfs button').forEach(b => b.classList.toggle('on', b.dataset.tf === tf));
-  el.querySelector('.chart').innerHTML = levelSVG(s); wireLevelChart(el.querySelector('svg'), s);
+  drawLevelTag(s); el.querySelector('.chart').innerHTML = levelSVG(s); wireLevelChart(el.querySelector('svg'), s);
 }
 function renderLevels() {
   const all = levelSyms(), syms = shownSyms(), one = S.single, g = levelGrid(), fit = one || g === 'fit', tf = levelTF(), help = 'Time frame changes all charts. Drag a chart = move it. Drag the price or date scale, or Ctrl + wheel = zoom. Double-click a scale or Reset = normal view. Click a chart = add my level (red above price, green below). Drag a level = move it. Click my line = alert on/off. Right-click = delete.';
@@ -1578,8 +1599,7 @@ function renderLevels() {
   const editing = S.tickEdit; S.tickEdit = null;   // redrawing removes the box: that must not count as leaving it
   const gone = Object.keys(S.userLevels).filter(s => !all.includes(s) && S.userLevels[s].length);
   body('levels').innerHTML = `<div class="lgrid${S.lay.cols > 3 ? ' tight' : ''}" style="grid-template-columns:repeat(${S.lay.cols},minmax(0,1fr))">${syms.map(s => {
-    const r = RANKED.indexOf(s), wt = r < 0 ? '' : `<span class="wt" title="Nasdaq-100 index weight, checked once a day${ESTIMATED.has(s) ? '. Estimate: joins the index on Dec 21, no published weight yet' : weightDate ? '. As of ' + weightDate : ''}">#${r + 1} · ${fmt(WEIGHT[s], 2)}%${ESTIMATED.has(s) ? ' est.' : ''}</span>`;
-    return `<div class="lcard" data-sym="${esc(s)}"><div class="top"><button class="sym ltk" title="Click to change this chart to another ticker">${esc(labelOf(s))}</button><span class="d">${esc(nameOf(s))}</span>${wt}${fit ? '' : tfs}<button class="lrm" title="Remove ${esc(labelOf(s))} from Levels" aria-label="Remove ${esc(labelOf(s))}">×</button></div><div class="chart">${levelSVG(s)}</div></div>`;
+    return `<div class="lcard" data-sym="${esc(s)}"><div class="top"><button class="sym ltk" title="Click to change this chart to another ticker">${esc(labelOf(s))}</button><span class="d">${esc(nameOf(s))}</span><span class="ltag">${levelTag(s)}</span>${fit ? '' : tfs}<button class="lrm" title="Remove ${esc(labelOf(s))} from Levels" aria-label="Remove ${esc(labelOf(s))}">×</button></div><div class="chart">${levelSVG(s)}</div></div>`;
   }).join('')}</div>${gone.length ? `<div class="hint" style="margin-top:8px">Your levels on charts not shown (alerts still work): ${gone.map(s => S.userLevels[s].map((u, i) => `<span class="lgone">${esc(labelOf(s))} ${fmtSym(s, u.p)}${u.alert ? ' 🔔' : ''} <button data-s="${esc(s)}" data-i="${i}" title="Delete this level">×</button></span>`).join('')).join('')}</div>` : ''}`;
   body('levels').querySelectorAll('.lgone button').forEach(b => b.onclick = () => { S.userLevels[b.dataset.s].splice(+b.dataset.i, 1); store('userLevels', S.userLevels); renderLevels(); });
   body('levels').querySelectorAll('.lcard').forEach(el => {
