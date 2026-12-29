@@ -17,7 +17,7 @@ a{color:var(--blue);text-decoration:none} a:hover{text-decoration:underline}
 .num{font-family:var(--mono);font-variant-numeric:tabular-nums}
 .mstrip{flex:0 0 100%;min-width:0;display:flex;gap:12px;align-items:baseline;border-top:1px solid #1d2430;padding-top:5px;font-size:12px}
 .mstrip .mi b{letter-spacing:.04em;color:#b8c2d0;margin-right:6px}.mstrip .mi .v{font-family:var(--mono);color:#fff;font-weight:700;margin-right:6px}
-.mstrip .mi .c{font-family:var(--mono)}.mstrip .note{color:var(--dim);font-size:11px;white-space:nowrap}
+.mstrip .mi .c{font-family:var(--mono)}.mstrip .late{margin-left:5px;font-size:10px;color:var(--dim)}.mstrip .note{color:var(--dim);font-size:11px;white-space:nowrap}
 .mview{flex:0 1 auto;min-width:0;overflow:hidden}.mview.run{flex:1 1 0}
 .mtrack{display:flex;width:max-content}.mset{display:flex;align-items:baseline;white-space:nowrap}.mset .mi{margin-right:15px}
 .mset+.mset{display:none}.mview.run .mset+.mset{display:flex}
@@ -196,7 +196,7 @@ header #nqUpd span{flex:1}
 <body>
 <header>
   <h1>Nasdaq-Dashboard</h1>
-  <span id="credit" title="Date of the latest dashboard update">Made by Dinglebarrybonds · updated <span id="updated">Dec 29, 2026</span> <span id="ver" data-build="6"></span></span>
+  <span id="credit" title="Date of the latest dashboard update">Made by Dinglebarrybonds · updated <span id="updated">Dec 29, 2026</span> <span id="ver" data-build="7"></span></span>
   <span id="srcBadge" class="badge loading">LOADING</span>
   <span id="asof"></span>
   <span id="progress"></span>
@@ -1124,8 +1124,9 @@ async function loadLive() {
   finally { liveBusy = false; }
 }
 
-/* ---------- macro strip: indexes, VIX, yields, dollar, bitcoin (CNBC real-time, Yahoo as backup) ---------- */
-// colours are from a stocks point of view: a rising VIX, yield or dollar is shown red, a rising index, gold or bitcoin green
+/* ---------- macro strip: indexes, VIX, yields, dollar, gold, oil, bitcoin (CNBC real-time, Yahoo as backup) ---------- */
+// colours are from a stocks point of view: a rising VIX, yield or dollar is shown red, a rising index, gold, oil or bitcoin green
+// late: true = CNBC only has it about 10 minutes behind (oil futures); shown with a "delayed" tag
 // sym = Yahoo symbol for the backup (gold: futures instead of spot); up: true = rising is good for stocks (green)
 const mNum = dp => v => v.toLocaleString('en-US', {minimumFractionDigits: dp, maximumFractionDigits: dp});
 const mPct = (a, b) => `${sgn(a - b)}${Math.abs((a / b - 1) * 100).toFixed(2)}%`;
@@ -1141,14 +1142,15 @@ const MSTRIP = [
   {sym: '^TNX', live: 'US10Y', label: '10Y', name: '10-year Treasury yield', fmt: mYield, chg: mBp},
   {sym: '/DX', live: '.DXY', label: 'DXY', name: 'US dollar index', fmt: mNum(2), chg: mMove(2)},
   {sym: '/GC', live: 'XAU=', label: 'GOLD', name: 'Gold, spot price per ounce in US dollars', up: true, fmt: mNum(0), chg: mPct},
+  {sym: '/CL', live: '@CL.1', label: 'OIL', name: 'WTI crude oil futures, US dollars per barrel', up: true, late: true, fmt: mNum(2), chg: mPct},
   {sym: 'BTC-USD', live: 'BTC.CM=', label: 'BTC', name: 'Bitcoin in US dollars', up: true, fmt: mNum(0), chg: mPct},
 ];
 function sgn(x) { return x > 0 ? '+' : x < 0 ? '−' : ''; }
-async function liveMacro() {   // {'.VIX': {a: last, b: previous close, when}}; only quotes the source itself marks as real-time
+async function liveMacro() {   // {'.VIX': {a: last, b: previous close, when}}; only quotes the source itself marks as real-time, except the ones we show as delayed
   const j = await fetchJSON(CONFIG.MACRO_QUOTES + enc(MSTRIP.map(m => m.live).join('|')), 8000), out = {};
   for (const q of [].concat((j.FormattedQuoteResult || {}).FormattedQuote || [])) {
     const a = parseFloat(String(q.last).replace(/[,%]/g, '')), b = parseFloat(String(q.previous_day_closing).replace(/[,%]/g, ''));
-    if (String(q.realTime) === 'true' && a > 0 && b > 0) out[q.symbol] = {a, b, when: q.last_timedate || ''};
+    if ((String(q.realTime) === 'true' || MSTRIP.some(m => m.late && m.live === q.symbol)) && a > 0 && b > 0) out[q.symbol] = {a, b, when: q.last_timedate || ''};
   }
   return out;
 }
@@ -1180,8 +1182,8 @@ async function loadMacroStrip() {
         }
         const {a, b} = q, d = Math.abs(a - b);
         if (m.live === '.NDX') store('ndxPrev', b);   // turns index impact into points
-        return `<span class="mi" title="${m.name}: ${m.fmt(a)} vs previous close ${m.fmt(b)}${q.when ? ' · last data ' + esc(q.when) : ''} · ${q.old ? 'Yahoo, delayed' : 'CNBC, real-time'}. ${m.up ? 'Green = rising' : 'Red = rising (usually a headwind for stocks)'}.">${''
-          }<b>${m.label}</b><span class="v">${m.fmt(a)}</span><span class="c ${d < 1e-9 ? 'd' : (a > b) === !!m.up ? 'g' : 'r'}">${m.chg(a, b)}</span></span>`;
+        return `<span class="mi" title="${m.name}: ${m.fmt(a)} vs previous close ${m.fmt(b)}${q.when ? ' · last data ' + esc(q.when) : ''} · ${q.old ? 'Yahoo, delayed' : m.late ? 'CNBC, about 10 minutes delayed' : 'CNBC, real-time'}. ${m.up ? 'Green = rising' : 'Red = rising (usually a headwind for stocks)'}.">${''
+          }<b>${m.label}</b><span class="v">${m.fmt(a)}</span><span class="c ${d < 1e-9 ? 'd' : (a > b) === !!m.up ? 'g' : 'r'}">${m.chg(a, b)}</span>${m.late ? '<span class="late">delayed</span>' : ''}</span>`;
       } catch (e) { return `<span class="mi" title="${m.name}: no data"><b>${m.label}</b><span class="d">—</span></span>`; }
     }));
     const el = $('#mstrip');
