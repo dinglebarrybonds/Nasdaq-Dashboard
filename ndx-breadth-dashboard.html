@@ -108,7 +108,7 @@ th.adth.on{color:#60a5fa}
 .lcard .ltke{width:78px;flex:none;background:#0d1117;border:1px solid #35507a;border-radius:3px;color:#fff;font:700 12px var(--mono);padding:1px 5px;text-transform:uppercase}
 .lcard .tfs button{font-size:10.5px;padding:1px 6px}.lgrid.tight .tfs button{padding:1px 3.5px}.lgrid.tight .top{gap:4px}
 .lcard .tfs button.on{background:#1f2a3a;border-color:#35507a}
-.lcard svg{display:block;width:100%;height:auto;cursor:crosshair;user-select:none}
+.lcard svg{display:block;width:100%;height:auto;cursor:grab;user-select:none}.lgrab *{cursor:grabbing!important}.lew *{cursor:ew-resize!important}.lns *{cursor:ns-resize!important}
 .hint{color:var(--dim);font-size:11px}
 /* econ */
 .takeaways{margin:0 0 10px 18px;padding:0} .takeaways li{margin:2px 0}
@@ -194,7 +194,7 @@ header #nqUpd span{flex:1}
 <body>
 <header>
   <h1>Nasdaq-Dashboard</h1>
-  <span id="credit" title="Date of the latest dashboard update">Made by Dinglebarrybonds · updated <span id="updated">Dec 29, 2026</span> <span id="ver" data-build="2"></span></span>
+  <span id="credit" title="Date of the latest dashboard update">Made by Dinglebarrybonds · updated <span id="updated">Dec 29, 2026</span> <span id="ver" data-build="3"></span></span>
   <span id="srcBadge" class="badge loading">LOADING</span>
   <span id="asof"></span>
   <span id="progress"></span>
@@ -1268,7 +1268,7 @@ const TFS = ['1m', '2m', '5m', '15m', '30m', '1h', '4h', '1d', '1w'];
 const levelTF = () => TFS.includes(S.levelsTF) ? S.levelsTF : '1h';
 async function setLevelTF(tf, first) {
   if (tf === levelTF()) return;
-  S.levelsTF = tf; store('levelsTFAll', tf); S.candles = {}; renderLevels();
+  S.levelsTF = tf; store('levelsTFAll', tf); S.candles = {}; S.lview = {}; S.deep = {}; renderLevels();
   await pool([first, ...levelSyms().filter(s => s !== first)], CONFIG.FETCH_CONCURRENCY, async s => { if (levelTF() === tf) await loadLevelSym(s); });   // the clicked chart loads first
 }
 // No futures here (user choice): they only appear in the daily FUTURES table.
@@ -1282,16 +1282,18 @@ const removedSyms = () => builtIn().filter(s => !levelSyms().includes(s));
 const isMine = s => (S.myTickers.includes(s) || Object.values(S.swapTickers).includes(s)) && !CONFIG.LEVELS_ETFS.includes(s) && !RANKED.slice(0, CONFIG.LEVELS_TOP_N).includes(s);
 const ySym = s => s.replace('.', '-');   // share classes: BRK.B is BRK-B at Yahoo
 const candlePath = (s, tf, x = 1) => `/hourly/${enc(S.source === 'yahoo' ? ySym(s) : s)}?bars=${CONFIG.LEVELS_BARS * x}&tf=${tf}`;
+// Dragging a chart back past its first candle loads 4x the history for that chart (S.deep), until the time frame changes.
+const barsX = s => S.deep && S.deep[s] ? 4 : 1;
 // 2-minute candles are built here from 1-minute ones, so they work with every data source and installed app version.
 const twoMinCandles = async s => {
-  const rows = (await fetchJSON(api(candlePath(s, '1m', 2)))).candles, out = [];
+  const rows = (await fetchJSON(api(candlePath(s, '1m', 2 * barsX(s))))).candles, out = [];
   for (const r of rows) {
     const t = Math.floor(r.t / 120e3) * 120e3, l = out[out.length - 1];
     if (l && l.t === t) { l.h = Math.max(l.h, r.h); l.l = Math.min(l.l, r.l); l.c = r.c; l.v = (l.v || 0) + (r.v || 0); } else out.push({...r, t});
   }
-  return out.slice(-CONFIG.LEVELS_BARS);
+  return out.slice(-CONFIG.LEVELS_BARS * barsX(s));
 };
-const fetchCandles = async (s, tf) => S.source === 'mock' ? mockCandles(s) : tf === '1w' ? await weeklyCandles(s) : tf === '2m' ? await twoMinCandles(s) : (await fetchJSON(api(candlePath(s, tf)))).candles;
+const fetchCandles = async (s, tf) => S.source === 'mock' ? mockCandles(s) : tf === '1w' ? await weeklyCandles(s) : tf === '2m' ? await twoMinCandles(s) : (await fetchJSON(api(candlePath(s, tf, barsX(s))))).candles;
 let addBusy = false;
 const cleanTicker = raw => { const s = String(raw || '').trim().toUpperCase().replace(/^\$/, '').replace(/[-\/]/g, '.'); return s === 'VIX' ? '$VIX' : s; };
 const BAD_TICKER = 'Type a US stock or ETF ticker, like COST or XLE. Futures, crypto and foreign tickers do not work here.';
@@ -1407,7 +1409,7 @@ function putLivePrice(s, px, at) {   // true = the chart changed
   else {
     if (at < c.t) return false;
     const k = Math.floor((at - c.t) / TF_MS[tf]);
-    if (k === 1 && day(c.t) === today) { d.cs.push(c = {t: c.t + TF_MS[tf], o: px, h: px, l: px, c: px, v: 0}); if (d.cs.length > CONFIG.LEVELS_BARS) d.cs.shift(); return true; }
+    if (k === 1 && day(c.t) === today) { d.cs.push(c = {t: c.t + TF_MS[tf], o: px, h: px, l: px, c: px, v: 0}); if (d.cs.length > CONFIG.LEVELS_BARS * barsX(s)) d.cs.shift(); const v = viewOf(s); if (v && v.off < 0) v.off--; return true; }
     stale = k > 0;
   }
   if (stale) { if (Date.now() - (levelReload[s] || 0) > 60e3) { levelReload[s] = Date.now(); loadLevelSym(s); } return false; }   // candles are missing in between: load them
@@ -1428,16 +1430,18 @@ async function loadLevelsLive() {
   finally { levelLiveBusy = false; }
 }
 // Weekly candles always come from the Yahoo proxy, whatever the data source.
-const weeklyCandles = async s => (await fetchJSON(CONFIG.YAHOO_PROXY + `/hourly/${enc(ySym(s))}?bars=${CONFIG.LEVELS_BARS}&tf=1w`)).candles;
+const weeklyCandles = async s => (await fetchJSON(CONFIG.YAHOO_PROXY + `/hourly/${enc(ySym(s))}?bars=${CONFIG.LEVELS_BARS * barsX(s)}&tf=1w`)).candles;
 async function loadLevelSym(s, draw = true) {
   const tf = levelTF();
   try {
     const cs = await fetchCandles(s, tf);
     if (levelTF() !== tf) return;   // another time frame was picked while this one loaded
+    const v = viewOf(s), was = S.candles[s];
+    if (v && v.off < 0 && was && was.cs && was.cs.length) { const t = was.cs[was.cs.length - 1].t; v.off -= cs.filter(c => c.t > t).length; }   // a chart dragged into the past stays where it is
     S.candles[s] = {tf, cs};
     const p = S.intra[s] && S.intra[s].last != null ? S.intra[s].last : S.watch[s] ?? cs[cs.length - 1].c;
     checkLevelAlerts(s, p);
-  } catch (e) { if (levelTF() !== tf) return; S.candles[s] = {tf, error: e.message}; }
+  } catch (e) { if (levelTF() !== tf) return; const d = S.candles[s]; if (barsX(s) > 1 && d && d.cs) return; S.candles[s] = {tf, error: e.message}; }   // older candles that fail to load leave the chart as it is
   if (draw) drawLevelCard(s);
 }
 function checkLevelAlerts(sym, p) {
@@ -1459,34 +1463,51 @@ function checkLevelAlerts(sym, p) {
   }
   for (const k in st) if (!seen[k]) delete st[k];
 }
+// What part of a chart is showing. Nothing stored = the normal view: the latest candles, price scale fitted to them.
+// {n: candles across, off: empty slots after the last candle (negative = dragged into the past), lo/hi: price scale when moved by hand}
+const viewOf = s => (S.lview || (S.lview = {}))[s];
 function levelGeom(s) {
-  const d = S.candles[s], cs = d.cs, {W, H} = S.lay || (S.lay = levelLayout()), R = 62, T = 8, B = 18;
-  let lo = Math.min(...cs.map(c => c.l)), hi = Math.max(...cs.map(c => c.h)); const pad = (hi - lo) * 0.04; lo -= pad; hi += pad;
-  return {cs, W, H, R, T, B, lo, hi, Y: v => T + (hi - v) * (H - T - B) / (hi - lo), P: y => hi - (y - T) * (hi - lo) / (H - T - B), step: (W - R) / (cs.length + 10)};   // + 10 empty candle slots of breathing room after the last candle
+  const d = S.candles[s], cs = d.cs, {W, H} = S.lay || (S.lay = levelLayout()), R = 62, T = 8, B = 18, v = viewOf(s);
+  const n = v ? v.n : Math.min(cs.length, CONFIG.LEVELS_BARS) + 10, off = v ? v.off : 10;   // 10 empty candle slots of breathing room after the last candle
+  const start = cs.length + off - n, step = (W - R) / n, i0 = Math.max(0, Math.floor(start)), i1 = Math.min(cs.length, Math.ceil(start + n));
+  let vis = cs.slice(i0, i1); if (!vis.length) vis = cs.slice(-1);
+  let lo = Math.min(...vis.map(c => c.l)), hi = Math.max(...vis.map(c => c.h)); const pad = (hi - lo) * 0.04 || hi * 0.001; lo -= pad; hi += pad;
+  if (v && v.lo != null) { lo = v.lo; hi = v.hi; }
+  return {cs, vis, i0, i1, n, off, start, moved: !!v, W, H, R, T, B, lo, hi, step, X: i => (i - start) * step, Y: p => T + (hi - p) * (H - T - B) / (hi - lo), P: y => hi - (y - T) * (hi - lo) / (H - T - B)};
+}
+function setLevelViewport(s, n, off, lo, hi) {
+  const len = S.candles[s].cs.length; n = Math.min(Math.max(n, 12), len + CONFIG.LEVELS_BARS);
+  off = Math.min(Math.max(off, 5 - len), n * 0.8);   // some candles always stay on the chart
+  (S.lview || (S.lview = {}))[s] = {n, off, lo, hi};
+  if (len + off - n < 0 && !(S.deep || (S.deep = {}))[s] && S.source !== 'mock') { S.deep[s] = 1; loadLevelSym(s); }
 }
 const levelColor = (p, last) => p > last ? '#ef4444' : '#22c55e';   // above price = red (resistance), below = green (support)
 function levelSVG(s) {
   const d = S.candles[s];
   if (!d || d.error || !d.cs || !d.cs.length) return `<div class="empty">${d && d.error ? 'no data: ' + esc(d.error) : 'loading…'}</div>`;
-  const G = levelGeom(s), {cs, W, H, R, Y, step} = G; let g = '';
-  const pin = u => Y(Math.min(Math.max(u.p, G.lo), G.hi)), taken = [Y(cs[cs.length - 1].c), ...(S.userLevels[s] || []).map(pin)], ticks = H < 220 ? 3 : 5;
+  const G = levelGeom(s), {cs, vis, W, H, R, T, B, Y, X, step} = G, clip = 'lc_' + s.replace(/\W/g, '_'), inView = p => p >= G.lo && p <= G.hi; let g = '';
+  const pin = u => Y(Math.min(Math.max(u.p, G.lo), G.hi)), taken = [Y(cs[cs.length - 1].c), ...(S.userLevels[s] || []).filter(u => !G.moved || inView(u.p)).map(pin)], ticks = H < 220 ? 3 : 5;
   for (let i = 0; i <= ticks; i++) {
     const v = G.lo + (G.hi - G.lo) * i / ticks, y = Y(v); g += `<line x1="0" x2="${W - R}" y1="${y}" y2="${y}" stroke="#1b2230"/>`;
     if (!taken.some(t => Math.abs(t - y) < 11)) g += `<text x="${W - R + 4}" y="${y + 3}" fill="#5f6b7d" font-size="10" font-family="Consolas,monospace">${fmtSym(s, v)}</text>`;   // no scale number under a level or the last price
   }
-  cs.forEach((c, i) => {
-    const x = i * step + step / 2, up = c.c >= c.o, col = up ? '#22c55e' : '#ef4444', bw = Math.max(1, step * 0.62);
+  g += `<clipPath id="${clip}"><rect x="0" y="0" width="${W - R}" height="${H - B + 2}"/></clipPath><g clip-path="url(#${clip})">`;
+  cs.slice(G.i0, G.i1).forEach((c, k) => {
+    const x = X(G.i0 + k) + step / 2, up = c.c >= c.o, col = up ? '#22c55e' : '#ef4444', bw = Math.max(1, step * 0.62);
     g += `<line x1="${x}" x2="${x}" y1="${Y(c.h)}" y2="${Y(c.l)}" stroke="${col}" stroke-width="1"/><rect x="${x - bw / 2}" y="${Y(Math.max(c.o, c.c))}" width="${bw}" height="${Math.max(1, Math.abs(Y(c.o) - Y(c.c)))}" fill="${col}"/>`;
   });
+  g += '</g>';
   (S.userLevels[s] || []).forEach((u, idx) => {
+    if (G.moved && !inView(u.p)) return;   // in a moved chart, levels outside the price scale are not drawn at the edge
     const y = pin(u), col = levelColor(u.p, cs[cs.length - 1].c);
     g += `<line class="ul" data-i="${idx}" x1="0" x2="${W - R}" y1="${y}" y2="${y}" stroke="${col}" stroke-width="1.6" stroke-dasharray="${u.alert ? '' : '6 4'}"><title>My level ${fmtSym(s, u.p)} · alert ${u.alert ? 'ON' : 'OFF'} · drag to move, click to toggle alert, right-click to delete</title></line>`;
     g += `<text x="${W - R + 4}" y="${y + 3}" fill="${col}" font-size="10.5" font-family="Consolas,monospace">${u.alert ? '🔔' : ''}${fmtSym(s, u.p)}</text>`;
   });
   const last = cs[cs.length - 1].c, yl = Y(last);
-  g += `<line x1="0" x2="${W - R}" y1="${yl}" y2="${yl}" stroke="#e5e7eb" stroke-dasharray="1 3" opacity=".6"/><rect x="${W - R + 1}" y="${yl - 7}" width="${R - 2}" height="14" fill="#e5e7eb"/><text x="${W - R + 4}" y="${yl + 4}" fill="#0b0e13" font-size="10.5" font-weight="700" font-family="Consolas,monospace">${fmtSym(s, last)}</text>`;
-  const t0 = new Date(cs[0].t), t1 = new Date(cs[cs.length - 1].t), fd = t => t.toLocaleDateString('en-US', d.tf === '1w' ? {month: 'short', year: 'numeric'} : {month: 'short', day: 'numeric'}) + (d.tf === '1d' || d.tf === '1w' || W - R < 230 ? '' : ' ' + t.toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'}));
+  if (inView(last)) g += `<line x1="0" x2="${W - R}" y1="${yl}" y2="${yl}" stroke="#e5e7eb" stroke-dasharray="1 3" opacity=".6"/><rect x="${W - R + 1}" y="${yl - 7}" width="${R - 2}" height="14" fill="#e5e7eb"/><text x="${W - R + 4}" y="${yl + 4}" fill="#0b0e13" font-size="10.5" font-weight="700" font-family="Consolas,monospace">${fmtSym(s, last)}</text>`;
+  const t0 = new Date(vis[0].t), t1 = new Date(vis[vis.length - 1].t), fd = t => t.toLocaleDateString('en-US', d.tf === '1w' ? {month: 'short', year: 'numeric'} : {month: 'short', day: 'numeric'}) + (d.tf === '1d' || d.tf === '1w' || W - R < 230 ? '' : ' ' + t.toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'}));
   g += `<text x="2" y="${H - 4}" fill="#5f6b7d" font-size="10">${fd(t0)}</text><text x="${W - R - 2}" y="${H - 4}" fill="#5f6b7d" font-size="10" text-anchor="end">${fd(t1)}</text>`;
+  if (G.moved) g += `<g class="lreset"><title>Back to the normal view</title><rect x="4" y="4" width="44" height="16" rx="3" fill="#1f2a3a" stroke="#35507a"/><text x="26" y="15.5" fill="#c9d4e3" font-size="10.5" text-anchor="middle">Reset</text></g>`;
   return `<svg data-sym="${esc(s)}" viewBox="0 0 ${W} ${H}">${g}</svg>`;
 }
 function drawLevelCard(s) {
@@ -1496,13 +1517,13 @@ function drawLevelCard(s) {
   el.querySelector('.chart').innerHTML = levelSVG(s); wireLevelChart(el.querySelector('svg'), s);
 }
 function renderLevels() {
-  const all = levelSyms(), syms = shownSyms(), one = S.single, g = levelGrid(), fit = one || g === 'fit', tf = levelTF(), help = 'Time frame changes all charts. Click a chart = add my level (red above price, green below). Drag = move. Click my line = alert on/off. Right-click = delete.';
+  const all = levelSyms(), syms = shownSyms(), one = S.single, g = levelGrid(), fit = one || g === 'fit', tf = levelTF(), help = 'Time frame changes all charts. Drag a chart = move it. Drag the price or date scale, or Ctrl + wheel = zoom. Double-click a scale or Reset = normal view. Click a chart = add my level (red above price, green below). Drag a level = move it. Click my line = alert on/off. Right-click = delete.';
   const tfs = `<span class="tfs">${TFS.map(t => `<button data-tf="${t}" class="${t === tf ? 'on' : ''}">${t === '1d' ? 'D' : t === '1w' ? 'W' : t}</button>`).join('')}</span>`;
   const views = `<span class="lview"><button data-v="all" class="${one ? '' : 'on'}" title="Show every chart">All</button><button data-v="one" class="${one ? 'on' : ''}" title="Show one big chart and pick the ticker">Single</button></span>`;
   const tickers = `<span class="lticks">${all.map(s => `<button data-s="${esc(s)}" class="${s === syms[0] ? 'on' : ''}" title="${esc(nameOf(s))}">${esc(labelOf(s))}</button>`).join('')}</span>`;
   const gonners = removedSyms(), old = $('#addTick'), typed = old ? old.value : '', typing = old && document.activeElement === old;   // a redraw must not wipe what is being typed
   const adder = `<form class="ladd"><input id="addTick" maxlength="8" size="9" placeholder="Add ticker" autocomplete="off" spellcheck="false" aria-label="Add a ticker" title="Type any US stock or ETF ticker and press Enter"><button>Add</button></form>${gonners.length ? `<button class="lback" title="Bring back ${esc(gonners.map(labelOf).join(', '))}">Bring back ${gonners.length} removed</button>` : ''}`;
-  ext('levels', `${views}${adder}${one ? tickers : `<span class="lgridpick">${GRIDS.map(x => `<button data-g="${x}" class="${x === g ? 'on' : ''}" title="${x === 'fit' ? 'Size the charts so they all fit on the screen' : x + (x === 1 ? ' chart' : ' charts') + ' wide'}">${x === 'fit' ? 'Fit screen' : x + ' wide'}</button>`).join('')}</span>`}${fit ? tfs : ''}<span class="hint" title="${help}">${fit && !one ? '' : 'click chart = add my level · drag = move · click my line = alert on/off · right-click = delete'}</span>`);
+  ext('levels', `${views}${adder}${one ? tickers : `<span class="lgridpick">${GRIDS.map(x => `<button data-g="${x}" class="${x === g ? 'on' : ''}" title="${x === 'fit' ? 'Size the charts so they all fit on the screen' : x + (x === 1 ? ' chart' : ' charts') + ' wide'}">${x === 'fit' ? 'Fit screen' : x + ' wide'}</button>`).join('')}</span>`}${fit ? tfs : ''}<span class="hint" title="${help}">${fit && !one ? '' : 'drag chart = move it · drag the scales = zoom · click chart = add my level · drag my line = move · click my line = alert on/off · right-click = delete'}</span>`);
   const box = $('#addTick'); box.value = typed; box.disabled = addBusy; if (typing) box.focus();
   box.form.onsubmit = ev => { ev.preventDefault(); addTicker(box.value); };
   const back = $('#sec-levels .lback'); if (back) back.onclick = () => restoreTickers(removedSyms());
@@ -1535,26 +1556,56 @@ function renderLevels() {
   });
 }
 let lvTimer; addEventListener('resize', () => { clearTimeout(lvTimer); lvTimer = setTimeout(() => { if (isOn('levels')) renderLevels(); }, 200); });   // redraw at the new window size
+// Mouse: drag the chart = move it, drag the price or date scale = zoom, Ctrl + wheel = zoom, double-click a scale or Reset = normal view.
+// A drag is followed on the whole page, so it keeps working when the chart is redrawn or the mouse leaves it.
 function wireLevelChart(svg, s) {
   if (!svg || !S.candles[s] || !S.candles[s].cs) return;
-  const G = levelGeom(s);
-  const vy = ev => { const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()).y; };
-  const near = y => { const u = S.userLevels[s] || []; let best = -1, bd = 7; u.forEach((l, i) => { const d = Math.abs(G.Y(Math.min(Math.max(l.p, G.lo), G.hi)) - y); if (d < bd) { bd = d; best = i; } }); return best; };
-  let drag = null;
-  svg.onmousedown = ev => { if (ev.button !== 0) return; const y = vy(ev); drag = {i: near(y), y0: y, moved: false}; S.levelDrag = true; ev.preventDefault(); };
-  svg.onmousemove = ev => {
-    if (!drag || drag.i < 0) return; const y = vy(ev); if (Math.abs(y - drag.y0) > 3) drag.moved = true;
-    if (drag.moved) { S.userLevels[s][drag.i].p = G.P(y); const ln = svg.querySelector(`line.ul[data-i="${drag.i}"]`); if (ln) { ln.setAttribute('y1', y); ln.setAttribute('y2', y); ln.setAttribute('stroke', levelColor(G.P(y), G.cs[G.cs.length - 1].c)); } }
+  const at = ev => { const b = svg.getBoundingClientRect(), {W, H} = levelGeom(s); return {x: (ev.clientX - b.left) * W / b.width, y: (ev.clientY - b.top) * H / b.height, k: W / b.width}; };
+  const near = (G, y) => { const u = S.userLevels[s] || []; let best = -1, bd = 7; u.forEach((l, i) => { if (G.moved && (l.p < G.lo || l.p > G.hi)) return; const d = Math.abs(G.Y(Math.min(Math.max(l.p, G.lo), G.hi)) - y); if (d < bd) { bd = d; best = i; } }); return best; };
+  const zone = (G, p) => p.y > G.H - G.B ? 'time' : near(G, p.y) >= 0 ? 'level' : p.x > G.W - G.R ? 'price' : 'pan';
+  const reset = () => { delete S.lview[s]; drawLevelCard(s); };
+  svg.onmousemove = ev => { if (!S.levelDrag) svg.style.cursor = ev.target.closest('.lreset') ? 'pointer' : {time: 'ew-resize', price: 'ns-resize', level: 'pointer', pan: 'grab'}[zone(levelGeom(s), at(ev))]; };
+  svg.onmousedown = ev => {
+    if (ev.button !== 0) return; ev.preventDefault();
+    if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+    if (ev.target.closest('.lreset')) return reset();
+    const G = levelGeom(s), p = at(ev), z = zone(G, p), i = z === 'level' ? near(G, p.y) : -1, tf = levelTF(), x0 = ev.clientX, y0 = ev.clientY;
+    let moved = false, free = !!(viewOf(s) && viewOf(s).lo != null), fromY = 0, raf = 0; S.levelDrag = true;
+    const own = () => viewOf(s) && viewOf(s).lo != null ? [viewOf(s).lo, viewOf(s).hi] : [null, null];
+    const move = e => {
+      if (levelTF() !== tf || !S.candles[s] || !S.candles[s].cs) return end();
+      if (!(e.buttons & 1)) return up(e);   // the button was let go outside the window
+      const cx = e.clientX - x0, cy = e.clientY - y0, dx = cx * p.k, dy = cy * p.k;
+      if (!moved) { if (Math.hypot(cx, cy) < 4) return; moved = true; document.documentElement.classList.add(z === 'pan' ? 'lgrab' : z === 'time' ? 'lew' : 'lns'); }
+      if (z === 'level') { const u = (S.userLevels[s] || [])[i]; if (u) u.p = G.P(Math.min(Math.max(p.y + dy, G.T), G.H - G.B)); }
+      else if (z === 'time') setLevelViewport(s, G.n * Math.exp(cx / 200), G.off, ...own());   // like TradingView: drag left = wider candles
+      else if (z === 'price') { const m = (G.lo + G.hi) / 2, h = (G.hi - G.lo) / 2 * Math.exp(Math.min(Math.max(cy / 150, -4), 3)); setLevelViewport(s, G.n, G.off, m - h, m + h); }
+      else {
+        if (!free && Math.abs(cy) > 14) { free = true; fromY = Math.sign(cy) * 14; }   // a sideways drag keeps the price scale fitting itself
+        const d = free ? (cy - fromY) * p.k * (G.hi - G.lo) / (G.H - G.T - G.B) : 0;
+        setLevelViewport(s, G.n, G.off - dx / G.step, free ? G.lo + d : null, free ? G.hi + d : null);
+      }
+      if (!raf) raf = requestAnimationFrame(() => { raf = 0; drawLevelCard(s); });
+    };
+    const end = () => { removeEventListener('mousemove', move); removeEventListener('mouseup', up); document.documentElement.classList.remove('lgrab', 'lew', 'lns'); S.levelDrag = false; };
+    const up = () => {
+      end();
+      if (moved && z !== 'level') return drawLevelCard(s);
+      if (!moved && (z === 'price' || z === 'time')) return;
+      if (moved) { /* the level is where it was dropped */ }
+      else if (z === 'level') S.userLevels[s][i].alert = !S.userLevels[s][i].alert;
+      else (S.userLevels[s] = S.userLevels[s] || []).push({p: G.P(p.y), alert: true});
+      store('userLevels', S.userLevels); S.levelState[s] = {}; drawLevelCard(s);
+    };
+    addEventListener('mousemove', move); addEventListener('mouseup', up);
   };
-  svg.onmouseup = ev => {
-    if (!drag) return; const d = drag; drag = null; S.levelDrag = false; const y = vy(ev);
-    if (d.i >= 0 && d.moved) { /* moved */ }
-    else if (d.i >= 0) S.userLevels[s][d.i].alert = !S.userLevels[s][d.i].alert;
-    else (S.userLevels[s] = S.userLevels[s] || []).push({p: G.P(y), alert: true});
-    store('userLevels', S.userLevels); S.levelState[s] = {}; drawLevelCard(s);
-  };
-  svg.onmouseleave = () => { if (drag && drag.moved) { store('userLevels', S.userLevels); drawLevelCard(s); } drag = null; S.levelDrag = false; };
-  svg.oncontextmenu = ev => { const i = near(vy(ev)); if (i >= 0) { ev.preventDefault(); S.userLevels[s].splice(i, 1); store('userLevels', S.userLevels); drawLevelCard(s); } };
+  svg.ondblclick = ev => { const z = zone(levelGeom(s), at(ev)); if (z === 'price' || z === 'time') reset(); };
+  svg.addEventListener('wheel', ev => {
+    if (!ev.ctrlKey) return; ev.preventDefault();   // the plain wheel still scrolls the page
+    const G = levelGeom(s), x = Math.min(at(ev).x, G.W - G.R), n = Math.min(Math.max(G.n * Math.exp(Math.sign(ev.deltaY) * 0.15), 12), G.cs.length + CONFIG.LEVELS_BARS), v = viewOf(s);
+    setLevelViewport(s, n, G.start + x / G.step - x * n / (G.W - G.R) + n - G.cs.length, v ? v.lo : null, v ? v.hi : null); drawLevelCard(s);
+  }, {passive: false});
+  svg.oncontextmenu = ev => { const i = near(levelGeom(s), at(ev).y); if (i >= 0) { ev.preventDefault(); S.userLevels[s].splice(i, 1); store('userLevels', S.userLevels); drawLevelCard(s); } };
 }
 
 /* =====================================================================
