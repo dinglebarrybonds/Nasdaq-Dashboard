@@ -32,7 +32,7 @@ header h1{font-size:14px;letter-spacing:.06em;margin:0 8px 0 0;font-weight:700}
 .badge.loading{background:var(--yellow-bg);color:var(--yellow);border:1px solid var(--yellow)}
 html{color-scheme:dark}
 #credit{color:var(--dim);font-size:11px;margin-right:6px} #credit #updated,#credit #ver{color:#b8c2d0}
-#asof{color:var(--dim)} #progress{color:var(--yellow)} #progress:empty{display:none}
+#asof{color:var(--dim)} @media(max-width:1500px){#asof .wide{display:none}} #progress{color:var(--yellow)} #progress:empty{display:none}
 select,button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:3px;padding:3px 8px;font:inherit;cursor:pointer}
 button:hover{border-color:#3a4558}
 .spacer{flex:1}
@@ -194,7 +194,7 @@ header #nqUpd span{flex:1}
 <body>
 <header>
   <h1>Nasdaq-Dashboard</h1>
-  <span id="credit" title="Date of the latest dashboard update">Made by Dinglebarrybonds · updated <span id="updated">Dec 21, 2026</span> <span id="ver" data-build="2"></span></span>
+  <span id="credit" title="Date of the latest dashboard update">Made by Dinglebarrybonds · updated <span id="updated">Dec 29, 2026</span> <span id="ver" data-build="2"></span></span>
   <span id="srcBadge" class="badge loading">LOADING</span>
   <span id="asof"></span>
   <span id="progress"></span>
@@ -206,6 +206,7 @@ header #nqUpd span{flex:1}
     <option value="schwab">Schwab (live)</option>
   </select>
   <button id="connectBtn" title="Connect a free Alpaca account, or your own Webull or Schwab account, for live prices">Connect live data</button>
+  <button id="newsBtn" title="Open FinancialJuice live headlines and voice squawk. Sign in there with your own account.">Live News</button>
   <span class="hgrp">
     <label title="Pop up in the middle of the screen 1 minute before each event in today's economic calendar"><input type="checkbox" id="evAlerts"> event pop-ups</label>
     <label title="Show a pop-up for new alerts on the tickers in the Levels section"><input type="checkbox" id="popAlerts"> pop up alerts</label>
@@ -834,7 +835,7 @@ async function loadDaily() {
   }
   if (failed.length) toast('No data for: ' + failed.join(', '), '', 9000);
   S.dailyBase = out; S.daily = {...out}; S.dailyT = Date.now(); applyLive(); setBadge();
-  $('#asof').textContent = 'as of ' + new Date().toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'}) + ' · daily bar ' + (lastT ? new Date(lastT).toLocaleDateString('en-US', {month: 'short', day: 'numeric'}) : '?');
+  $('#asof').innerHTML = 'as of ' + new Date().toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'}) + '<span class="wide"> · daily bar ' + (lastT ? new Date(lastT).toLocaleDateString('en-US', {month: 'short', day: 'numeric'}) : '?') + '</span>';
   renderDaily();
   loadDayRanges();
 }
@@ -2220,6 +2221,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('#popAlerts').checked = load('popAlerts', true);
   $('#popAlerts').onchange = e => store('popAlerts', e.target.checked);
   $('#refreshBtn').onclick = refreshEverything;
+  $('#newsBtn').onclick = () => window.open('https://www.financialjuice.com/home', '_blank', 'noopener');   // the desktop app opens this in its own Live News window
   $('#sourceSel').value = S.pref; drawDefault();
   $('#sourceSel').onchange = e => chooseSource(e.target.value);
   $('#connectBtn').onclick = () => openConn(); $('#connX').onclick = closeConn;

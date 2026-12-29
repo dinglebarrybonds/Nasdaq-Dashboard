@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.21-2",
-  "notes": "Prices load much faster when the app opens and on Refresh. On a Mac, Refresh says right away when a new version is out.",
+  "version": "2026.12.29-2",
+  "notes": "Live News button that opens FinancialJuice, and a tidier top row on laptop screens",
   "min_app": "1.3.1",
   "files": [
     "ndx-breadth-dashboard.html",
@@ -8,5 +8,5 @@
     "morning-brief.js",
     "dashboard.ico"
   ],
-  "hash": "bf818ec051584458f8f681f83f689a8c7e1d2be04c75e1971b919aca2618f744"
+  "hash": "4fda041a0e87b22b82a635ede0e1394fa812db486d3da1b4d22eb495716eced5"
 }
