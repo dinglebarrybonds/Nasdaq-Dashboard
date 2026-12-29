@@ -163,8 +163,9 @@ details.mb-more>div{padding:6px 10px 10px}
 .mb-top summary{cursor:pointer;list-style:none}.mb-top summary::-webkit-details-marker{display:none}.mb-top summary:hover b{color:#9cc2ff}.mb-top .mb-why{font-size:11px;white-space:nowrap}.mb-top>div{margin:2px 0 4px}
 ul.mb-pts{margin:3px 0 0 16px;padding:0} ul.mb-pts li{margin:1px 0}
 /* toast */
-#toasts{position:fixed;right:12px;bottom:12px;display:flex;flex-direction:column;gap:6px;z-index:100;max-width:420px}
-.toast{background:#1c2330;border:1px solid var(--line);border-left:4px solid var(--yellow);padding:8px 10px;border-radius:4px;box-shadow:0 4px 18px rgba(0,0,0,.4)}
+#toasts{position:fixed;right:12px;bottom:12px;display:flex;flex-direction:column;gap:6px;z-index:100;max-width:min(840px,calc(100vw - 24px));align-items:flex-end}
+.toast{background:#1c2330;border:1px solid var(--line);border-left:4px solid var(--yellow);padding:8px 10px;border-radius:4px;box-shadow:0 4px 18px rgba(0,0,0,.4);max-width:420px}
+.toast.big{font-size:25px;line-height:1.3;padding:15px 20px;border-left-width:8px;border-radius:6px;max-width:100%}   /* price alerts */
 #conn{position:fixed;inset:0;z-index:190;display:none;place-items:center;background:rgba(5,8,12,.55)}
 #conn.on{display:grid}
 #conn .box{position:relative;background:#141b26;border:1px solid #35507a;border-radius:8px;padding:18px 22px;width:min(520px,calc(100vw - 32px));box-sizing:border-box;box-shadow:0 12px 48px rgba(0,0,0,.6);font-size:14px;line-height:1.5}
@@ -195,7 +196,7 @@ header #nqUpd span{flex:1}
 <body>
 <header>
   <h1>Nasdaq-Dashboard</h1>
-  <span id="credit" title="Date of the latest dashboard update">Made by Dinglebarrybonds · updated <span id="updated">Dec 29, 2026</span> <span id="ver" data-build="5"></span></span>
+  <span id="credit" title="Date of the latest dashboard update">Made by Dinglebarrybonds · updated <span id="updated">Dec 29, 2026</span> <span id="ver" data-build="6"></span></span>
   <span id="srcBadge" class="badge loading">LOADING</span>
   <span id="asof"></span>
   <span id="progress"></span>
@@ -251,13 +252,13 @@ const CONFIG = {
   SCHWAB_PROXY: 'http://localhost:3003/api',  // the local Schwab proxy (schwab-proxy/start-schwab.bat)
   ALPACA_PROXY: 'http://localhost:3004/api',  // the local Alpaca proxy (alpaca-proxy/start-alpaca.bat)
 
-  // 2-minute prices behind the alerts (no charts)
-  INTRA_TF_MIN: 2,           // candle size in minutes
+  // 5-minute prices behind the alerts (no charts)
+  INTRA_TF_MIN: 5,           // candle size in minutes
   INTRA_BARS: 400,           // candles loaded
   INTRA_TOP_N: 21,           // top stocks by weight watched for alerts (plus SPY, QQQ, IWM, DIA)
   INTRA_REFRESH_BY_SOURCE: {alpaca: 20, webull: 20, schwab: 30, yahoo: 60, mock: 60},   // seconds between intraday refreshes
   TOUCH_PCT: 0.05,           // price within this % of the previous day high / low counts as a touch
-  MA_ALERTS: [20, 50, 200],  // moving averages (2-min SMA) with alerts, only for SPY, QQQ, IWM and DIA
+  MA_ALERTS: [20, 50, 200],  // moving averages (5-min SMA) with alerts, only for SPY, QQQ, IWM and DIA
   MA_BAND_PCT: 0.03,         // a candle must close this % beyond the average, so hugging it doesn't alert over and over
   TOUCH_REARM_PCT: 0.3,      // price must move this % away before the next touch alert on the same level
 
@@ -1210,7 +1211,7 @@ function renderHeat() {
 /* =====================================================================
    Intraday + alerts
    ===================================================================== */
-// The only automatic alerts (user choice): touches of, and 2-minute closes beyond, the previous day's high and low; for SPY, QQQ, IWM and DIA also 2-minute closes across the 20, 50 and 200 SMA.
+// The only automatic alerts (user choice): touches of, and 5-minute closes beyond, the previous day's high and low; for SPY, QQQ, IWM and DIA also 5-minute closes across the 20, 50 and 200 SMA.
 const LEVEL_NAMES = {pdh: 'previous day high', pdl: 'previous day low'};
 // Futures are left out of the alerts on purpose (daily FUTURES table in Breadth only).
 const intraSyms = () => [...CONFIG.LEVELS_ETFS.filter(s => s[0] !== '$'), ...TOP.slice(0, CONFIG.INTRA_TOP_N).map(t => t[0])];   // SPY, QQQ, IWM, DIA + the top stocks
@@ -1246,13 +1247,13 @@ function ingestIntra(sym, d) {
 }
 
 /* --- alert engine --- */
-function loadAlerts() { const a = load('alerts', null); S.alerts = a && a.day === etDate() ? a.list.filter(x => /touched previous|2-min candle closed|my level/.test(x.msg)) : []; }
+function loadAlerts() { const a = load('alerts', null); S.alerts = a && a.day === etDate() ? a.list.filter(x => /touched previous|\d-min candle closed|my level/.test(x.msg)) : []; }
 function saveAlerts() { store('alerts', {day: etDate(), list: S.alerts.slice(-500)}); }
 function addAlert(sym, dir, msg) {
   if (load('alerts', {}).day && load('alerts', {}).day !== etDate()) S.alerts = [];   // new trading day
   const a = {t: Date.now(), sym, dir, msg}; S.alerts.push(a); saveAlerts();
   // pop-ups only for the tickers in the Levels section, plus the user's own levels (user choice); the Alerts list keeps every alert
-  if ($('#popAlerts').checked && (levelSyms().includes(sym) || msg.includes('my level'))) toast(`${dir === 'up' ? '▲' : '▼'} ${msg}`, dir === 'up' ? 'up' : 'dn', 9000);
+  if ($('#popAlerts').checked && (levelSyms().includes(sym) || msg.includes('my level'))) toast(`${dir === 'up' ? '▲' : '▼'} ${msg}`, dir === 'up' ? 'up big' : 'dn big', 9000);
 }
 // Touch: price reaches the level (from either side) and then has to move away before it can alert again.
 function checkTouch(sym, p) {
@@ -1273,13 +1274,13 @@ function detectAlerts(sym, r) {
   for (const k of ['pdh', 'pdl']) {
     const v = r.levels[k]; if (!fin(v) || !fin(c)) continue;
     const was = st[k], side = c > v ? 'above' : c < v ? 'below' : was && was.v === v ? was.side : null;
-    if (live && was && was.v === v && was.side && side !== was.side) addAlert(sym, side === 'above' ? 'up' : 'down', `${labelOf(sym)} 2-min candle closed ${side} ${LEVEL_NAMES[k]} (${fmtSym(sym, v)})`);
+    if (live && was && was.v === v && was.side && side !== was.side) addAlert(sym, side === 'above' ? 'up' : 'down', `${labelOf(sym)} ${CONFIG.INTRA_TF_MIN}-min candle closed ${side} ${LEVEL_NAMES[k]} (${fmtSym(sym, v)})`);
     st[k] = {v, side};
   }
   if (CONFIG.LEVELS_ETFS.includes(sym)) for (const n of CONFIG.MA_ALERTS) {
     const x = r.closes.slice(-n - 1, -1); if (x.length < n || !x.every(fin)) continue;   // closed candles only
     const v = x.reduce((a, b) => a + b, 0) / n, off = (c / v - 1) * 100, key = 'ma' + n, was = st[key], side = off >= CONFIG.MA_BAND_PCT ? 'above' : off <= -CONFIG.MA_BAND_PCT ? 'below' : was;
-    if (live && was && side !== was) addAlert(sym, side === 'above' ? 'up' : 'down', `${labelOf(sym)} 2-min candle closed ${side} ${n} SMA (${fmtSym(sym, v)})`);
+    if (live && was && side !== was) addAlert(sym, side === 'above' ? 'up' : 'down', `${labelOf(sym)} ${CONFIG.INTRA_TF_MIN}-min candle closed ${side} ${n} SMA (${fmtSym(sym, v)})`);
     st[key] = side;
   }
   if (live) checkTouch(sym, r.last);
@@ -1289,7 +1290,7 @@ function alertRow(a) { return `<div class="arow" title="${esc(nameOf(a.sym))}"><
 function renderLatest() {
   if (!isOn('latest')) return;
   const l = S.alerts.slice(-10).reverse();
-  body('latest').innerHTML = l.length ? l.map(alertRow).join('') : '<div class="empty">No alerts yet today. Alerts appear when a stock touches the previous day high or low, or a 2-minute candle closes beyond it. SPY, QQQ, IWM and DIA also alert when a 2-minute candle crosses the 20, 50 or 200 SMA.</div>';
+  body('latest').innerHTML = l.length ? l.map(alertRow).join('') : `<div class="empty">No alerts yet today. Alerts appear when a stock touches the previous day high or low, or a ${CONFIG.INTRA_TF_MIN}-minute candle closes beyond it. SPY, QQQ, IWM and DIA also alert when a ${CONFIG.INTRA_TF_MIN}-minute candle crosses the 20, 50 or 200 SMA.</div>`;
   status('latest', `${S.alerts.length} today · times ET`);
 }
 function renderAlerts() {
