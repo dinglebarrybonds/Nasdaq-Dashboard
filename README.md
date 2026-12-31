@@ -7,6 +7,7 @@ Made by Dinglebarrybonds. Free to use. This is not investment advice.
 ## What's in it
 
 - **Live News**: FinancialJuice headlines and voice squawk at the top of the dashboard. This is FinancialJuice's own website, so sign in there with your own account. This project isn't affiliated with FinancialJuice.
+- **Market bell**: a short bell at the open (9:30 AM ET) and the close (4:00 PM ET, or 1:00 PM on early-close days). Turn it off with the **bell** checkbox at the top.
 - **Morning brief**: one calendar with this week's economic events and earnings, today's releases with results and a bullish / neutral / bearish rating for each release, a quick "what to watch today" prep, and the main stories with the day's top headlines inside the topic they belong to (click a headline to read it). It updates several times each weekday.
 
   ![The morning brief with the week's calendar and the main stories](images/brief.png)
