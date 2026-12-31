@@ -196,7 +196,7 @@ header #nqUpd span{flex:1}
 <body>
 <header>
   <h1>Nasdaq-Dashboard</h1>
-  <span id="credit" title="Date of the latest dashboard update">Made by Dinglebarrybonds · updated <span id="updated">Dec 31, 2026</span> <span id="ver" data-build="4"></span></span>
+  <span id="credit" title="Date of the latest dashboard update">Made by Dinglebarrybonds · updated <span id="updated">Dec 31, 2026</span> <span id="ver" data-build="5"></span></span>
   <span id="srcBadge" class="badge loading">LOADING</span>
   <span id="asof"></span>
   <span id="progress"></span>
@@ -2150,7 +2150,7 @@ function showEventPop(at, evs) {
   const tick = () => {
     const left = at - etSecNow(), cd = $('#evpopCd');
     if (left > 0) { cd.textContent = 'in 0:' + String(left).padStart(2, '0'); cd.classList.remove('now'); }
-    else { cd.textContent = 'releasing now'; cd.classList.add('now'); if (left < -90) hideEventPop(); }
+    else { cd.textContent = 'releasing now'; cd.classList.add('now'); if (left <= -15) hideEventPop(); }
   };
   tick(); evPop = {at, timer: setInterval(tick, 500)};
   $('#evpop').classList.add('on'); $('#evpopOk').focus();
