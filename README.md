@@ -6,6 +6,7 @@ Made by Dinglebarrybonds. Free to use. This is not investment advice.
 
 ## What's in it
 
+- **Live News**: FinancialJuice headlines and voice squawk at the top of the dashboard. This is FinancialJuice's own website, so sign in there with your own account. This project isn't affiliated with FinancialJuice.
 - **Morning brief**: one calendar with this week's economic events and earnings, today's releases with results and a bullish / neutral / bearish rating for each release, a quick "what to watch today" prep, and the main stories with the day's top headlines inside the topic they belong to (click a headline to read it). It updates several times each weekday.
 
   ![The morning brief with the week's calendar and the main stories](images/brief.png)
@@ -95,4 +96,4 @@ From source, run `alpaca-proxy/start-alpaca.bat`, `webull-proxy/start-webull.bat
 
 ## Privacy
 
-The dashboard runs on your computer. It downloads prices from Yahoo Finance, the live strip at the top from CNBC, the morning brief from the public `dinglebarrybonds/morning-brief` repository, and updates from this repository. If you connect Alpaca, Webull or Schwab, it also talks directly to that company. It doesn't send your data anywhere else.
+The dashboard runs on your computer. It downloads prices from Yahoo Finance, the live strip at the top from CNBC, the Live News section from FinancialJuice's website (which can set its own cookies; your sign-in stays between you and them), the morning brief from the public `dinglebarrybonds/morning-brief` repository, and updates from this repository. If you connect Alpaca, Webull or Schwab, it also talks directly to that company. It doesn't send your data anywhere else.

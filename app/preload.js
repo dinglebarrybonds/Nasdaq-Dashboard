@@ -6,3 +6,6 @@ contextBridge.exposeInMainWorld('nqUpdate', {
   check: () => ipcRenderer.invoke('nq-check'),
   later: () => ipcRenderer.send('nq-update-later'),
 });
+
+// Tells the page that this app can show Live News inside the dashboard
+contextBridge.exposeInMainWorld('nqApp', { news: true });

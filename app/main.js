@@ -6,7 +6,7 @@
 // Two ways to run it:
 //  - Installed (from the GitHub Release): everything it needs is in the install folder.
 //  - From source (npm start in app/): uses the files in the folder above and your own Python 3.10+.
-const { app, BrowserWindow, shell, dialog, ipcMain, nativeTheme, powerMonitor } = require('electron');
+const { app, BrowserWindow, shell, dialog, ipcMain, nativeTheme, powerMonitor, screen } = require('electron');
 const { spawn, spawnSync } = require('child_process');
 const path = require('path');
 const fs = require('fs');
@@ -320,13 +320,14 @@ function windowOptions(extra = {}) {
     ...(MAC ? {} : { icon: ICON }),
     backgroundColor: '#0b0f16',
     autoHideMenuBar: true,
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: path.join(__dirname, 'preload.js') },
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, webviewTag: true, preload: path.join(__dirname, 'preload.js') },   // webview = the Live News section, checked in allowNewsView
     ...extra,
   };
 }
 
 function wireLinks(w) {
   w.webContents.setWindowOpenHandler(({ url }) => {
+    if (url === NEWS_URL) { openNews(); return { action: 'deny' }; }   // the Live News button
     if (url.startsWith('file:')) return { action: 'allow', overrideBrowserWindowOptions: windowOptions({ width: 1300, height: 950 }) };
     if (/^https?:/i.test(url)) shell.openExternal(url);
     return { action: 'deny' };
@@ -335,6 +336,74 @@ function wireLinks(w) {
     if (/^https?:/i.test(url)) { e.preventDefault(); shell.openExternal(url); }
   });
   w.webContents.on('did-create-window', child => wireLinks(child));
+  allowNewsView(w);
+}
+
+/* ---------------- Live News (FinancialJuice) ----------------
+   Their real website in its own window, with its own saved sign-in kept apart from the dashboard.
+   The user signs in on their page; the dashboard never sees or stores the password. */
+const NEWS_URL = 'https://www.financialjuice.com/home';
+const NEWS_PARTITION = 'persist:financialjuice';   // one sign-in for the section and the window
+const NEWS_FILE = () => path.join(app.getPath('userData'), 'news-window.json');
+let newsWin = null;
+const hostOf = url => { try { const u = new URL(url); return u.protocol === 'https:' ? u.hostname : ''; } catch (e) { return ''; } };
+const isNews = url => /(^|\.)financialjuice\.com$/.test(hostOf(url));
+const isSignIn = url => /^(accounts\.google\.com|appleid\.apple\.com|(www|m)\.facebook\.com)$/.test(hostOf(url));
+
+function newsBounds() {
+  try {
+    const b = JSON.parse(fs.readFileSync(NEWS_FILE(), 'utf8'));
+    const a = screen.getDisplayMatching(b).workArea;   // ignore a saved place on a monitor that is gone
+    if (b.x < a.x + a.width - 80 && b.x + b.width > a.x + 80 && b.y >= a.y - 10 && b.y < a.y + a.height - 80) return b;
+  } catch (e) { /* first time */ }
+  return { width: 1100, height: 850 };
+}
+function newsOptions(extra) {
+  return {
+    ...(MAC ? {} : { icon: ICON }), backgroundColor: '#0b0f16', autoHideMenuBar: true,
+    // no preload: the site gets no access to the dashboard. No throttling: the voice keeps playing behind other windows.
+    webPreferences: { partition: NEWS_PARTITION, contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false },
+    ...extra,
+  };
+}
+function wireNews(w) {
+  w.webContents.setWindowOpenHandler(({ url }) => {
+    if (isNews(url) || isSignIn(url)) return { action: 'allow', overrideBrowserWindowOptions: newsOptions({ width: 900, height: 800 }) };
+    if (/^https?:/i.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  w.webContents.on('will-navigate', (e, url) => {
+    if (isNews(url) || isSignIn(url)) return;
+    e.preventDefault();
+    if (/^https?:/i.test(url)) shell.openExternal(url);
+  });
+  w.webContents.on('did-create-window', child => wireNews(child));
+}
+// The Live News section on the dashboard: only FinancialJuice may be embedded, without any access to the dashboard.
+function allowNewsView(w) {
+  w.webContents.on('will-attach-webview', (e, prefs, params) => {
+    if (!isNews(params.src) || params.partition !== NEWS_PARTITION) { e.preventDefault(); return; }
+    delete prefs.preload;
+    Object.assign(prefs, { nodeIntegration: false, nodeIntegrationInSubFrames: false, contextIsolation: true, sandbox: true, webSecurity: true, backgroundThrottling: false });
+  });
+  w.webContents.on('did-attach-webview', (e, contents) => { limitNews(contents.session); wireNews({ webContents: contents }); });
+}
+function limitNews(ses) {
+  const allowed = new Set(['fullscreen', 'clipboard-sanitized-write']);   // no camera, microphone, location or notifications
+  ses.setPermissionRequestHandler((wc, permission, done) => done(allowed.has(permission)));
+}
+function openNews() {
+  if (newsWin && !newsWin.isDestroyed()) { if (newsWin.isMinimized()) newsWin.restore(); newsWin.show(); newsWin.focus(); return; }
+  const w = newsWin = new BrowserWindow(newsOptions({ ...newsBounds(), title: 'Live News - FinancialJuice' }));
+  limitNews(w.webContents.session);
+  wireNews(w);
+  w.on('page-title-updated', e => e.preventDefault());
+  w.on('close', () => { try { fs.writeFileSync(NEWS_FILE(), JSON.stringify(w.getNormalBounds())); } catch (e) { /* ignore */ } });
+  w.on('closed', () => { newsWin = null; });
+  w.webContents.on('did-fail-load', (e, code, desc, url, main) => {
+    if (main && code !== -3) w.loadURL(loadingPage('Live News could not load. Check your internet, close this window and click Live News again.'));
+  });
+  w.loadURL(NEWS_URL).catch(() => {});
 }
 
 function loadingPage(msg) {
@@ -348,7 +417,7 @@ async function createWindow() {
   wireLinks(win);
   win.once('ready-to-show', () => win.show());
   win.on('close', saveState);
-  win.on('closed', () => { win = null; });
+  win.on('closed', () => { win = null; if (newsWin && !newsWin.isDestroyed()) newsWin.close(); });   // closing the dashboard closes Live News too
   win.on('page-title-updated', e => { e.preventDefault(); win.setTitle('Nasdaq Dashboard'); });
   win.webContents.on('did-finish-load', () => showBanner());
   await win.loadURL(loadingPage('Starting the data feed…'));

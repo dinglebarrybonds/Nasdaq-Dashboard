@@ -1,7 +1,6 @@
-## What's new in 1.4.2
+## What's new in 1.5.0
 
-- Prices load much faster when the app opens and when you click **Refresh**.
-- On a Mac, **Refresh** now tells you right away when a new version is out.
+- **Live News:** FinancialJuice headlines and voice squawk now show at the top of the dashboard. It's their own website, so sign in there with your own FinancialJuice account. You can drag the bottom edge to resize it, or hide it with the **Live News** button in the row of section buttons.
 
 **Updating on a Mac:** download the new file, then drag Nasdaq Dashboard into Applications and choose **Replace**. On Windows the app updates itself.
 
